@@ -24,3 +24,6 @@
 
 ## 2026-12-03 (task 6)
 - Weekly demand forecast backtest (`export-forecast`), rolling origin over the last 26 full weeks, horizons 1 and 4, three baselines and three learned models; Power BI page 5; scikit-learn and numpy dependencies.
+
+## 2026-12-03 (task 7)
+- Churn models with 90-day label and time cut-off (`export-churn`), calibration table, candidate list, Power BI page 6.
