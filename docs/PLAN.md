@@ -13,8 +13,8 @@ separate from `nordic-data-platform`, whose ERP/cloud plan continues unchanged.
 | 4 | Power BI project as code (PBIP generator), pages 1-2, DAX measures in `docs/powerbi/measures.md` | Done (PR #6); Desktop check pending |
 | 5 | RFM, cohorts and Pareto (dbt + SQL) + report pages 3-4 | Done (PR #7) |
 | 6 | Weekly demand forecast backtest: seasonal naive, Ridge, gradient boosting, MLP + page 5 | Done (PR #8) |
-| 7 | Churn models (logistic, tree ensemble, MLP), time cut-off, 90-day label, calibration, candidate list + page 6 | PR open |
-| 8 | Basket analysis (lift) and ABC + page 4 | |
+| 7 | Churn models (logistic, tree ensemble, MLP), time cut-off, 90-day label, calibration, candidate list + page 6 | Done (PR #9) |
+| 8 | Basket analysis (lift) and ABC + products page | PR open |
 | 9 | What-if page 7, DAX reference values checked against SQL | |
 | 10 | Publish to Power BI Service, README screenshots, demo video, CV line | |
 

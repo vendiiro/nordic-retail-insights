@@ -34,6 +34,7 @@ from retail.pbip import (
     visual,
     write_project_file,
 )
+from retail.products import export_products
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "powerbi"
@@ -60,6 +61,8 @@ RFM, SEGMENTS, PARETO, COHORTS = (
 WEEKLY, BACKTEST, FMETRICS = "forecast_weekly", "forecast_backtest", "forecast_metrics"
 
 CHURN_M, CHURN_C, CHURN_K = "churn_metrics", "churn_calibration", "churn_candidates"
+
+ABC, ABC_SUM, PAIRS = "product_abc", "product_abc_summary", "basket_pairs"
 
 # Table -> (column, kind). Order and names must match the CSV headers (checked by tests).
 TABLES: dict[str, list[tuple[str, str]]] = {
@@ -126,6 +129,20 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     CHURN_K: [
         ("customer_id", "int"), ("churn_estimate", "num"), ("recency_days", "int"),
         ("frequency", "int"), ("net_sales_365d", "num"), ("value_at_risk", "num"),
+    ],
+    ABC: [
+        ("stock_code", "text"), ("description", "text"), ("sales_rank", "int"),
+        ("net_sales", "num"), ("units", "int"), ("share_of_net_sales", "num"),
+        ("cumulative_share", "num"), ("abc_class", "text"),
+    ],
+    ABC_SUM: [
+        ("abc_class", "text"), ("products", "int"), ("share_of_products", "num"),
+        ("net_sales", "num"), ("share_of_net_sales", "num"),
+    ],
+    PAIRS: [
+        ("a_code", "text"), ("a_description", "text"), ("b_code", "text"),
+        ("b_description", "text"), ("pair_orders", "int"), ("support", "num"),
+        ("confidence_a_to_b", "num"), ("confidence_b_to_a", "num"), ("lift", "num"),
     ],
 }  # fmt: skip
 
@@ -199,6 +216,19 @@ MEASURES = {
     BACKTEST: [
         ("Actual Weekly Sales", f"AVERAGE ( {BACKTEST}[actual] )", "#,0"),
         ("Forecast Weekly Sales", f"SUM ( {BACKTEST}[forecast] )", "#,0"),
+    ],
+    ABC: [
+        ("Product Net Sales", f"SUM ( {ABC}[net_sales] )", "#,0"),
+        ("Product Cumulative Share", f"MAX ( {ABC}[cumulative_share] )", "0.0%"),
+    ],
+    ABC_SUM: [
+        ("Class Products", f"SUM ( {ABC_SUM}[products] )", "#,0"),
+        ("Class Sales Share", f"SUM ( {ABC_SUM}[share_of_net_sales] )", "0.0%"),
+        ("Class Product Share", f"SUM ( {ABC_SUM}[share_of_products] )", "0.0%"),
+    ],
+    PAIRS: [
+        ("Pair Orders", f"SUM ( {PAIRS}[pair_orders] )", "#,0"),
+        ("Pair Lift", f"MAX ( {PAIRS}[lift] )", "0.00"),
     ],
     CHURN_M: [
         ("ROC AUC", f"AVERAGE ( {CHURN_M}[roc_auc] )", "0.000"),
@@ -637,6 +667,103 @@ def report_pages() -> list:
             sort=sort_column(CHURN_K, "value_at_risk", "Descending"),
         ),
     ]
+    products = [
+        textbox(
+            "title",
+            20,
+            8,
+            1240,
+            40,
+            "Products: what carries the sales, what sells together?",
+            22,
+            1,
+        ),
+        textbox(
+            "note",
+            20,
+            50,
+            1240,
+            30,
+            "ABC: class A = products up to 80 % of cumulative net sales, B = up to 95 %, C = the "
+            "rest. Pairs: products in the same order; lift above 1 = bought together more than "
+            "by chance. Pairs need at least 20 orders; they are leads to check, not causes.",
+            11,
+            2,
+        ),
+        visual(
+            "b_abc",
+            20,
+            90,
+            420,
+            300,
+            "clusteredColumnChart",
+            {
+                "Category": [column(ABC_SUM, "abc_class")],
+                "Y": [
+                    measure("Class Sales Share", ABC_SUM),
+                    measure("Class Product Share", ABC_SUM),
+                ],
+            },
+            3,
+            heading="Share of net sales and of products by ABC class",
+            sort=sort_column(ABC_SUM, "abc_class"),
+        ),
+        visual(
+            "l_abc",
+            460,
+            90,
+            800,
+            300,
+            "lineChart",
+            {
+                "Category": [column(ABC, "sales_rank")],
+                "Y": [measure("Product Cumulative Share", ABC)],
+            },
+            4,
+            heading="Cumulative share of net sales by product rank",
+            sort=sort_column(ABC, "sales_rank"),
+        ),
+        visual(
+            "t_abc",
+            20,
+            410,
+            620,
+            420,
+            "tableEx",
+            {
+                "Values": [
+                    column(ABC, "sales_rank"),
+                    column(ABC, "stock_code"),
+                    column(ABC, "description"),
+                    column(ABC, "abc_class"),
+                    measure("Product Net Sales", ABC),
+                ]
+            },
+            5,
+            heading="Products by net sales (GBP)",
+            sort=sort_column(ABC, "sales_rank"),
+        ),
+        visual(
+            "t_pairs",
+            660,
+            410,
+            600,
+            420,
+            "tableEx",
+            {
+                "Values": [
+                    column(PAIRS, "a_description"),
+                    column(PAIRS, "b_description"),
+                    measure("Pair Orders", PAIRS),
+                    measure("Pair Lift", PAIRS),
+                    column(PAIRS, "confidence_a_to_b"),
+                ]
+            },
+            6,
+            heading="Products bought together (top 100 pairs by lift)",
+            sort=sort_measure(PAIRS, "Pair Lift"),
+        ),
+    ]
     return [
         ("summary", "Executive summary", 720, summary),
         ("quality", "EDA and data quality", 980, quality),
@@ -644,6 +771,7 @@ def report_pages() -> list:
         ("retention", "Retention", 740, retention),
         ("forecast", "Demand forecast", 940, forecast),
         ("churn", "Churn", 820, churn),
+        ("products", "Products", 860, products),
     ]
 
 
@@ -699,6 +827,7 @@ def export_powerbi(warehouse: Path, out_dir: Path) -> dict[str, int]:
     counts.update({k: v for k, v in export_eda(warehouse, out_dir).items() if k in EDA_TABLES})
     counts.update(export_customers(warehouse, out_dir))
     counts["forecast_backtest_rows"] = export_forecast(warehouse, out_dir)["forecasts"]
+    counts.update(export_products(warehouse, out_dir))
     counts["churn_candidates"] = export_churn(warehouse, out_dir)["candidates"]
     assert set(CUSTOMER_QUERIES) <= set(TABLES)
     for extra in set(QUERIES) - set(EDA_TABLES):

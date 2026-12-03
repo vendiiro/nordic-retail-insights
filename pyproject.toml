@@ -22,6 +22,7 @@ export-eda = "retail.eda:main"
 export-customers = "retail.customers:main"
 export-forecast = "retail.forecast:main"
 export-churn = "retail.churn:main"
+export-products = "retail.products:main"
 export-powerbi = "retail.powerbi:export_main"
 build-powerbi = "retail.powerbi:main"
 

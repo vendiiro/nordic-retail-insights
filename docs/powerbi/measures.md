@@ -87,6 +87,27 @@ Actual Weekly Sales =
 Forecast Weekly Sales =
     SUM ( forecast_backtest[forecast] )
 
+Product Net Sales =
+    SUM ( product_abc[net_sales] )
+
+Product Cumulative Share =
+    MAX ( product_abc[cumulative_share] )
+
+Class Products =
+    SUM ( product_abc_summary[products] )
+
+Class Sales Share =
+    SUM ( product_abc_summary[share_of_net_sales] )
+
+Class Product Share =
+    SUM ( product_abc_summary[share_of_products] )
+
+Pair Orders =
+    SUM ( basket_pairs[pair_orders] )
+
+Pair Lift =
+    MAX ( basket_pairs[lift] )
+
 ROC AUC =
     AVERAGE ( churn_metrics[roc_auc] )
 

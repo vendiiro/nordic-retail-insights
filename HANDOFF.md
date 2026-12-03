@@ -2,6 +2,13 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (task 8) — products
+
+- Branch `task-8-products` (stacked on `task-7-churn` until PR #9 merges; then merge main into it): `sql/product_abc*.sql`,
+  `sql/basket_pairs.sql`, `uv run export-products`, Power BI products page. Definitions: `docs/products.md`.
+- Still pending on the owner's PC: real-file results for customers, forecast, churn, products.
+- Next: task 9 (what-if page, DAX reference values checked against SQL), then 10 (publish, screenshots).
+
 ## 2026-12-03 (task 7) — churn models
 
 - Branch `task-7-churn`: `sql/churn_orders.sql`, `src/retail/churn.py`, `uv run export-churn`, Power BI page 6

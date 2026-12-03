@@ -140,6 +140,7 @@ def test_model_files_and_parameter(project):
         "retention",
         "forecast",
         "churn",
+        "products",
     ]
 
 
