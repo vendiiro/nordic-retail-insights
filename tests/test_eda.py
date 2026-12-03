@@ -86,6 +86,8 @@ def test_distribution_country_and_largest_hand_counted(fixture_wh):
     assert country["France"]["net_sales"] == 12.0
     largest = rows_of(fixture_wh, "eda_largest_orders")
     assert [(r["invoice"], r["order_value"]) for r in largest] == [("1001", 24.0), ("1002", 12.0)]
+    # Order 1001 (12 units): 2 units cancelled by the same customer (C1003). 1002 has no customer.
+    assert [r["reversed_share"] for r in largest] == [0.1667, 0.0]
     heat = {
         (r["iso_weekday"], r["hour_of_day"]): r["orders"]
         for r in rows_of(fixture_wh, "eda_weekday_hour")

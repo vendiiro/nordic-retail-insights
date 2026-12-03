@@ -15,3 +15,6 @@
 
 ## 2026-12-03 (task 3)
 - EDA queries in sql/, `export-eda`, docs/eda.md, tests, CI step.
+
+## 2026-12-03 (task 4)
+- Power BI project as code (`export-powerbi`, `build-powerbi`), pages 1-2, measures doc, reference values, tests; `eda_largest_orders` gets `reversed_share`; real EDA results in docs/eda.md.

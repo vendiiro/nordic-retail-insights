@@ -26,3 +26,7 @@ jobs:
         run: uv run --offline build-marts --sample
       - name: EDA exports on the synthetic sample
         run: uv run --offline export-eda
+      - name: Power BI project on the synthetic sample
+        run: |
+          uv run --offline export-powerbi
+          uv run --offline build-powerbi

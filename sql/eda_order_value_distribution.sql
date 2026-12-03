@@ -10,6 +10,8 @@ with orders as (
     select floor(log10(order_value) * 4) / 4 as log10_bucket, order_value from orders
 )
 select
+    concat(round(power(10, log10_bucket), 2), ' - ', round(power(10, log10_bucket + 0.25), 2))
+        as bucket_label,
     round(power(10, log10_bucket), 2) as bucket_from,
     round(power(10, log10_bucket + 0.25), 2) as bucket_to,
     count(*) as orders,

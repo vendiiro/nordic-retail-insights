@@ -2,6 +2,16 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (task 4) — Power BI project, pages 1-2
+
+- Branch `task-4-powerbi-project`. `uv run export-powerbi` + `uv run build-powerbi` produce
+  `powerbi/nordic_retail.pbip` (git-ignored, contains the local CSV path). 26 tests, CI step.
+- Real EDA results are in `docs/eda.md` (two largest "orders" were cancelled: flagged with
+  `reversed_share`, not deleted).
+- Not verified: opening/refreshing in Power BI Desktop, visual rendering, refresh time with 1.03M
+  rows. Ask the owner to open the file (card) and then compare the cards with `reference_values.json`.
+- Next: task 5 (RFM, cohorts, Pareto in SQL + page 3).
+
 ## 2026-12-03 (task 3) — EDA and data quality
 
 - Branch `task-3-eda-data-quality`. Six queries in `sql/eda_*.sql`, `uv run export-eda` writes CSVs

@@ -16,3 +16,9 @@ logs/
 dbt/.user.yml
 dbt/logs/
 data/export/
+# Generated Power BI project (contains the local CSV path); regenerate with `uv run build-powerbi`
+/powerbi/nordic_retail.pbip
+/powerbi/nordic_retail.Report/
+/powerbi/nordic_retail.SemanticModel/
+powerbi/**/.pbi/localSettings.json
+powerbi/**/.pbi/cache.abf
