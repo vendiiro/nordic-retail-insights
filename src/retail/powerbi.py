@@ -1,7 +1,7 @@
 # ruff: noqa: E501  (DAX strings are kept on one line)
 """Power BI project for the retail star schema: CSV export, model, report pages, measure docs.
 
-`uv run export-powerbi`  writes the model CSVs, the EDA CSVs and reference_values.json
+`uv run export-powerbi`  writes the model, EDA and customer CSVs and reference_values.json
                          to data/export/powerbi/ (needs `uv run build-marts`).
 `uv run build-powerbi`   writes powerbi/nordic_retail.pbip (model + report as code); open it in
                          Power BI Desktop and refresh. `--write-docs` rewrites docs/powerbi/measures.md.
@@ -16,6 +16,8 @@ from pathlib import Path
 
 import duckdb
 
+from retail.customers import QUERIES as CUSTOMER_QUERIES
+from retail.customers import export_customers
 from retail.eda import QUERIES, SQL_DIR, export_eda
 from retail.pbip import (
     build_model,
@@ -46,6 +48,13 @@ QUALITY, DIST, HEAT, COUNTRY_EDA, LARGEST = (
     "eda_largest_orders",
 )
 
+RFM, SEGMENTS, PARETO, COHORTS = (
+    "customer_rfm",
+    "customer_segments",
+    "customer_pareto",
+    "customer_cohorts",
+)
+
 # Table -> (column, kind). Order and names must match the CSV headers (checked by tests).
 TABLES: dict[str, list[tuple[str, str]]] = {
     FCT: [
@@ -71,6 +80,24 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     LARGEST: [
         ("invoice", "text"), ("invoice_ts", "text"), ("country", "text"), ("customer_id", "int"),
         ("lines", "int"), ("units", "int"), ("order_value", "num"), ("reversed_share", "num"),
+    ],
+    RFM: [
+        ("customer_id", "int"), ("first_order_date", "date"), ("last_order_date", "date"),
+        ("recency_days", "int"), ("frequency", "int"), ("net_sales", "num"), ("r_score", "int"),
+        ("f_score", "int"), ("m_score", "int"), ("segment", "text"),
+    ],
+    SEGMENTS: [
+        ("segment", "text"), ("customers", "int"), ("share_of_customers", "num"),
+        ("avg_recency_days", "num"), ("avg_orders", "num"), ("net_sales", "num"),
+        ("share_of_net_sales", "num"),
+    ],
+    PARETO: [
+        ("decile", "int"), ("customers", "int"), ("net_sales", "num"),
+        ("share_of_net_sales", "num"), ("cumulative_share", "num"),
+    ],
+    COHORTS: [
+        ("cohort_month", "text"), ("months_since", "int"), ("cohort_size", "int"),
+        ("customers_active", "int"), ("retention", "num"),
     ],
 }  # fmt: skip
 
@@ -120,6 +147,26 @@ MEASURES = {
     QUALITY: [("Check Lines", f"SUM ( {QUALITY}[lines] )", "#,0")],
     DIST: [("Orders in Bucket", f"SUM ( {DIST}[orders] )", "#,0")],
     HEAT: [("Heat Orders", f"SUM ( {HEAT}[orders] )", "#,0")],
+    RFM: [
+        ("Customers Scored", f"COUNTROWS ( {RFM} )", "#,0"),
+        ("Repeat Customer Rate",
+         f"DIVIDE ( CALCULATE ( COUNTROWS ( {RFM} ), {RFM}[frequency] > 1 ), [Customers Scored] )",
+         "0.0%"),
+    ],
+    SEGMENTS: [
+        ("Segment Net Sales", f"SUM ( {SEGMENTS}[net_sales] )", "#,0"),
+        ("Segment Customers", f"SUM ( {SEGMENTS}[customers] )", "#,0"),
+    ],
+    PARETO: [
+        ("Decile Sales Share", f"SUM ( {PARETO}[share_of_net_sales] )", "0.0%"),
+        ("Cumulative Sales Share", f"MAX ( {PARETO}[cumulative_share] )", "0.0%"),
+        ("Top 20 Percent Share",
+         f"CALCULATE ( MAX ( {PARETO}[cumulative_share] ), {PARETO}[decile] <= 2 )", "0.0%"),
+    ],
+    COHORTS: [
+        ("Retention",
+         f"DIVIDE ( SUM ( {COHORTS}[customers_active] ), SUM ( {COHORTS}[cohort_size] ) )", "0.0%"),
+    ],
 }  # fmt: skip
 
 # Measure -> key in reference_values.json (SQL twin in sql/powerbi_reference_values.sql).
@@ -127,6 +174,8 @@ REFERENCE = {
     "Net Sales": "net_sales", "Gross Sales": "gross_sales", "Cancelled Value": "cancelled_value",
     "Orders": "orders", "Average Order Value": "average_order_value",
     "Buying Customers": "buying_customers", "Cancellation Rate": "cancellation_rate",
+    "Customers Scored": "customers_scored", "Repeat Customer Rate": "repeat_customer_rate",
+    "Top 20 Percent Share": "top_20_percent_share",
 }  # fmt: skip
 
 
@@ -257,9 +306,138 @@ def report_pages() -> list:
             sort=sort_column(LARGEST, "order_value", "Descending"),
         ),
     ]
+    customers = [
+        textbox("title", 20, 8, 1240, 40, "Customers: who brings the value?", 22, 1),
+        textbox(
+            "note",
+            20,
+            50,
+            1240,
+            30,
+            "Known customers only (lines without a customer ID are left out). RFM = recency, "
+            "frequency, monetary; recency measured to 10 Dec 2011. Segments and shares are "
+            "descriptive, not predictions.",
+            11,
+            2,
+        ),
+        kpi("k_scored", 20, 90, "Customers Scored", RFM, 3),
+        kpi("k_repeat", 270, 90, "Repeat Customer Rate", RFM, 4),
+        kpi("k_top20", 520, 90, "Top 20 Percent Share", PARETO, 5),
+        visual(
+            "tm_seg",
+            20,
+            205,
+            620,
+            330,
+            "treemap",
+            {
+                "Group": [column(SEGMENTS, "segment")],
+                "Values": [measure("Segment Net Sales", SEGMENTS)],
+            },
+            6,
+            heading="Net sales by RFM segment (GBP)",
+        ),
+        visual(
+            "b_seg",
+            660,
+            205,
+            600,
+            330,
+            "clusteredBarChart",
+            {
+                "Category": [column(SEGMENTS, "segment")],
+                "Y": [measure("Segment Customers", SEGMENTS)],
+            },
+            7,
+            heading="Customers by RFM segment",
+            sort=sort_measure(SEGMENTS, "Segment Customers"),
+        ),
+        visual(
+            "c_pareto",
+            20,
+            555,
+            620,
+            300,
+            "clusteredColumnChart",
+            {"Category": [column(PARETO, "decile")], "Y": [measure("Decile Sales Share", PARETO)]},
+            8,
+            heading="Share of net sales by customer decile (1 = top 10 %)",
+            sort=sort_column(PARETO, "decile"),
+        ),
+        visual(
+            "l_pareto",
+            660,
+            555,
+            600,
+            300,
+            "lineChart",
+            {
+                "Category": [column(PARETO, "decile")],
+                "Y": [measure("Cumulative Sales Share", PARETO)],
+            },
+            9,
+            heading="Cumulative share of net sales",
+            sort=sort_column(PARETO, "decile"),
+        ),
+        visual(
+            "t_rfm",
+            20,
+            875,
+            1240,
+            270,
+            "tableEx",
+            {"Values": [column(RFM, c) for c, _ in TABLES[RFM]]},
+            10,
+            heading="Customers by net sales (RFM scores 1-5, 5 = best)",
+            sort=sort_column(RFM, "net_sales", "Descending"),
+        ),
+    ]
+    retention = [
+        textbox("title", 20, 8, 1240, 40, "Retention: do customers come back?", 22, 1),
+        textbox(
+            "note",
+            20,
+            50,
+            1240,
+            30,
+            "Cohort = month of a customer's first order. Retention = share of the cohort that "
+            "ordered in month n after it. Late cohorts have fewer observed months.",
+            11,
+            2,
+        ),
+        visual(
+            "m_cohort",
+            20,
+            90,
+            1240,
+            420,
+            "pivotTable",
+            {
+                "Rows": [column(COHORTS, "cohort_month")],
+                "Columns": [column(COHORTS, "months_since")],
+                "Values": [measure("Retention", COHORTS)],
+            },
+            3,
+            heading="Cohort retention by months since first order",
+        ),
+        visual(
+            "l_curve",
+            20,
+            530,
+            1240,
+            190,
+            "lineChart",
+            {"Category": [column(COHORTS, "months_since")], "Y": [measure("Retention", COHORTS)]},
+            4,
+            heading="Retention curve, all cohorts weighted by size",
+            sort=sort_column(COHORTS, "months_since"),
+        ),
+    ]
     return [
         ("summary", "Executive summary", 720, summary),
         ("quality", "EDA and data quality", 980, quality),
+        ("customers", "Customers", 1170, customers),
+        ("retention", "Retention", 740, retention),
     ]
 
 
@@ -269,7 +447,7 @@ def measures_markdown() -> str:
         "",
         "Generated by `uv run build-powerbi --write-docs` from `src/retail/powerbi.py`; a test keeps",
         "this file in sync. Source: CSV files from `uv run export-powerbi` (folder `data\\export\\powerbi`).",
-        "SQL twins of the first seven measures are in `sql/powerbi_reference_values.sql`; the values",
+        "SQL twins of the first seven measures and of Customers Scored, Repeat Customer Rate and Top 20 Percent Share are in `sql/powerbi_reference_values.sql`; the values",
         "in `reference_values.json` are what the cards show for the whole data set (no slicer).",
         "",
         "## Relationships (many to one, single direction)",
@@ -313,6 +491,8 @@ def export_powerbi(warehouse: Path, out_dir: Path) -> dict[str, int]:
         cur = conn.execute(ref_sql)
         reference = dict(zip([d[0] for d in cur.description], cur.fetchone(), strict=True))
     counts.update({k: v for k, v in export_eda(warehouse, out_dir).items() if k in EDA_TABLES})
+    counts.update(export_customers(warehouse, out_dir))
+    assert set(CUSTOMER_QUERIES) <= set(TABLES)
     for extra in set(QUERIES) - set(EDA_TABLES):
         (out_dir / f"{extra}.csv").unlink(missing_ok=True)
     (out_dir / "reference_values.json").write_text(
