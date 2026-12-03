@@ -17,3 +17,7 @@ Next: task 2 (dbt staging + star schema) using the documented cleaning decisions
 2026-12-03: PR #7 merged. Task 6 implemented (PR open): weekly demand forecast backtest (naive, seasonal naive, level-adjusted seasonal naive, Ridge, gradient boosting, MLP), `export-forecast`, report page 5, 38 tests. Real-file results pending.
 
 2026-12-03: PR #8 merged. Task 7 implemented (PR open): churn models (recency baseline, logistic, gradient boosting, MLP), 90-day label, time cut-off, calibration, candidate list, `export-churn`, report page 6. Real-file results pending.
+
+2026-12-03: Task 8 implemented (PR open, branch stacked on task 7 until PR #9 merges): ABC classification, basket pairs (support, confidence, lift), `export-products`, report page 7. Real-file results pending.
+
+2026-12-03: PR #9 merged. Task 8 PR #10 open. Task 9 implemented (PR to open after #10): what-if page (price change, assumed elasticity, cancelled value kept), scenario measures with SQL reference twins.

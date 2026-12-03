@@ -34,6 +34,7 @@ from retail.pbip import (
     visual,
     write_project_file,
 )
+from retail.products import export_products
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "powerbi"
@@ -60,6 +61,19 @@ RFM, SEGMENTS, PARETO, COHORTS = (
 WEEKLY, BACKTEST, FMETRICS = "forecast_weekly", "forecast_backtest", "forecast_metrics"
 
 CHURN_M, CHURN_C, CHURN_K = "churn_metrics", "churn_calibration", "churn_candidates"
+
+ABC, ABC_SUM, PAIRS = "product_abc", "product_abc_summary", "basket_pairs"
+
+PRICE, ELAST, CANCEL = "whatif_price", "whatif_elasticity", "whatif_cancel"
+
+# What-if parameter tables: (column, values). Written as CSV by export_powerbi.
+WHATIF_VALUES = {
+    PRICE: ("price_change_pct", list(range(-20, 21))),
+    ELAST: ("elasticity", [round(-0.1 * i, 1) for i in range(0, 31)]),
+    CANCEL: ("cancel_reduction_pct", list(range(0, 101, 5))),
+}
+# Default selection used for the reference check: price +5 %, elasticity -1.2, cancellations -25 %.
+SCENARIO = {"price": 0.05, "elasticity": -1.2, "cancel": 0.25}
 
 # Table -> (column, kind). Order and names must match the CSV headers (checked by tests).
 TABLES: dict[str, list[tuple[str, str]]] = {
@@ -127,6 +141,23 @@ TABLES: dict[str, list[tuple[str, str]]] = {
         ("customer_id", "int"), ("churn_estimate", "num"), ("recency_days", "int"),
         ("frequency", "int"), ("net_sales_365d", "num"), ("value_at_risk", "num"),
     ],
+    ABC: [
+        ("stock_code", "text"), ("description", "text"), ("sales_rank", "int"),
+        ("net_sales", "num"), ("units", "int"), ("share_of_net_sales", "num"),
+        ("cumulative_share", "num"), ("abc_class", "text"),
+    ],
+    ABC_SUM: [
+        ("abc_class", "text"), ("products", "int"), ("share_of_products", "num"),
+        ("net_sales", "num"), ("share_of_net_sales", "num"),
+    ],
+    PAIRS: [
+        ("a_code", "text"), ("a_description", "text"), ("b_code", "text"),
+        ("b_description", "text"), ("pair_orders", "int"), ("support", "num"),
+        ("confidence_a_to_b", "num"), ("confidence_b_to_a", "num"), ("lift", "num"),
+    ],
+    PRICE: [("price_change_pct", "int")],
+    ELAST: [("elasticity", "num")],
+    CANCEL: [("cancel_reduction_pct", "int")],
 }  # fmt: skip
 
 # Columns written to CSV for the model tables (the rest of the EDA CSVs come from sql/eda_*.sql).
@@ -169,6 +200,11 @@ MEASURES = {
         ("Cancellation Rate", "DIVIDE ( [Cancelled Value], [Gross Sales] )", "0.0%"),
         ("Net Sales PY",
          f"CALCULATE ( [Net Sales], SAMEPERIODLASTYEAR ( {DATE}[date_key] ) )", "#,0.00"),
+        ("Scenario Net Sales",
+         "[Net Sales] * ( 1 + [Price Change] ) * ( 1 + [Elasticity] * [Price Change] )", "#,0.00"),
+        ("Scenario Change", "[Scenario Net Sales] - [Net Sales]", "#,0.00"),
+        ("Cancel Scenario Net Sales", "[Net Sales] + [Cancelled Value] * [Cancel Reduction]",
+         "#,0.00"),
         ("Net Sales Share",
          f"DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], REMOVEFILTERS ( {COUNTRY} ) ) )", "0.0%"),
     ],
@@ -200,6 +236,24 @@ MEASURES = {
         ("Actual Weekly Sales", f"AVERAGE ( {BACKTEST}[actual] )", "#,0"),
         ("Forecast Weekly Sales", f"SUM ( {BACKTEST}[forecast] )", "#,0"),
     ],
+    PRICE: [("Price Change", f"SELECTEDVALUE ( {PRICE}[price_change_pct], 0 ) / 100", "0%")],
+    ELAST: [("Elasticity", f"SELECTEDVALUE ( {ELAST}[elasticity], -1 )", "0.0")],
+    CANCEL: [
+        ("Cancel Reduction", f"SELECTEDVALUE ( {CANCEL}[cancel_reduction_pct], 0 ) / 100", "0%")
+    ],
+    ABC: [
+        ("Product Net Sales", f"SUM ( {ABC}[net_sales] )", "#,0"),
+        ("Product Cumulative Share", f"MAX ( {ABC}[cumulative_share] )", "0.0%"),
+    ],
+    ABC_SUM: [
+        ("Class Products", f"SUM ( {ABC_SUM}[products] )", "#,0"),
+        ("Class Sales Share", f"SUM ( {ABC_SUM}[share_of_net_sales] )", "0.0%"),
+        ("Class Product Share", f"SUM ( {ABC_SUM}[share_of_products] )", "0.0%"),
+    ],
+    PAIRS: [
+        ("Pair Orders", f"SUM ( {PAIRS}[pair_orders] )", "#,0"),
+        ("Pair Lift", f"MAX ( {PAIRS}[lift] )", "0.00"),
+    ],
     CHURN_M: [
         ("ROC AUC", f"AVERAGE ( {CHURN_M}[roc_auc] )", "0.000"),
         ("Average Precision", f"AVERAGE ( {CHURN_M}[avg_precision] )", "0.000"),
@@ -216,6 +270,12 @@ MEASURES = {
         ("Skill vs Seasonal Naive", f"AVERAGE ( {FMETRICS}[skill_vs_seasonal_naive] )", "0.0%"),
     ],
 }  # fmt: skip
+
+# Scenario measures at the default selection SCENARIO (SQL twin in the same SQL file).
+SCENARIO_REFERENCE = {
+    "Scenario Net Sales": "scenario_net_sales",
+    "Cancel Scenario Net Sales": "cancel_scenario_net_sales",
+}
 
 # Measure -> key in reference_values.json (SQL twin in sql/powerbi_reference_values.sql).
 REFERENCE = {
@@ -637,6 +697,143 @@ def report_pages() -> list:
             sort=sort_column(CHURN_K, "value_at_risk", "Descending"),
         ),
     ]
+    products = [
+        textbox(
+            "title",
+            20,
+            8,
+            1240,
+            40,
+            "Products: what carries the sales, what sells together?",
+            22,
+            1,
+        ),
+        textbox(
+            "note",
+            20,
+            50,
+            1240,
+            30,
+            "ABC: class A = products up to 80 % of cumulative net sales, B = up to 95 %, C = the "
+            "rest. Pairs: products in the same order; lift above 1 = bought together more than "
+            "by chance. Pairs need at least 20 orders; they are leads to check, not causes.",
+            11,
+            2,
+        ),
+        visual(
+            "b_abc",
+            20,
+            90,
+            420,
+            300,
+            "clusteredColumnChart",
+            {
+                "Category": [column(ABC_SUM, "abc_class")],
+                "Y": [
+                    measure("Class Sales Share", ABC_SUM),
+                    measure("Class Product Share", ABC_SUM),
+                ],
+            },
+            3,
+            heading="Share of net sales and of products by ABC class",
+            sort=sort_column(ABC_SUM, "abc_class"),
+        ),
+        visual(
+            "l_abc",
+            460,
+            90,
+            800,
+            300,
+            "lineChart",
+            {
+                "Category": [column(ABC, "sales_rank")],
+                "Y": [measure("Product Cumulative Share", ABC)],
+            },
+            4,
+            heading="Cumulative share of net sales by product rank",
+            sort=sort_column(ABC, "sales_rank"),
+        ),
+        visual(
+            "t_abc",
+            20,
+            410,
+            620,
+            420,
+            "tableEx",
+            {
+                "Values": [
+                    column(ABC, "sales_rank"),
+                    column(ABC, "stock_code"),
+                    column(ABC, "description"),
+                    column(ABC, "abc_class"),
+                    measure("Product Net Sales", ABC),
+                ]
+            },
+            5,
+            heading="Products by net sales (GBP)",
+            sort=sort_column(ABC, "sales_rank"),
+        ),
+        visual(
+            "t_pairs",
+            660,
+            410,
+            600,
+            420,
+            "tableEx",
+            {
+                "Values": [
+                    column(PAIRS, "a_description"),
+                    column(PAIRS, "b_description"),
+                    measure("Pair Orders", PAIRS),
+                    measure("Pair Lift", PAIRS),
+                    column(PAIRS, "confidence_a_to_b"),
+                ]
+            },
+            6,
+            heading="Products bought together (top 100 pairs by lift)",
+            sort=sort_measure(PAIRS, "Pair Lift"),
+        ),
+    ]
+    whatif = [
+        textbox("title", 20, 8, 1240, 40, "What-if: price and cancellation scenarios", 22, 1),
+        textbox(
+            "note",
+            20,
+            50,
+            1240,
+            40,
+            "Scenario = Net Sales x (1 + price change) x (1 + elasticity x price change). "
+            "Elasticity is an assumption you choose, not estimated from this data. Cancellation "
+            "scenario: the chosen share of cancelled value is kept as sales. Illustrations, "
+            "not forecasts.",
+            11,
+            2,
+        ),
+        slicer("s_price", 20, 100, 300, PRICE, "price_change_pct", 3, "Price change (%)"),
+        slicer("s_elast", 340, 100, 300, ELAST, "elasticity", 4, "Price elasticity (assumed)"),
+        slicer(
+            "s_cancel", 660, 100, 300, CANCEL, "cancel_reduction_pct", 5, "Cancelled value kept (%)"
+        ),  # fmt: skip
+        kpi("k_base", 20, 200, "Net Sales", FCT, 6),
+        kpi("k_scen", 270, 200, "Scenario Net Sales", FCT, 7),
+        kpi("k_delta", 520, 200, "Scenario Change", FCT, 8),
+        kpi("k_cscen", 770, 200, "Cancel Scenario Net Sales", FCT, 9, width=300),
+        visual(
+            "l_scen",
+            20,
+            320,
+            1240,
+            420,
+            "lineChart",
+            {
+                "Category": [column(DATE, "year_month")],
+                "Y": [measure("Net Sales", FCT), measure("Scenario Net Sales", FCT)],
+            },
+            10,
+            heading="Net sales by month: actual and price scenario (GBP)",
+            sort=sort_column(DATE, "year_month"),
+        ),
+    ]
     return [
         ("summary", "Executive summary", 720, summary),
         ("quality", "EDA and data quality", 980, quality),
@@ -644,6 +841,8 @@ def report_pages() -> list:
         ("retention", "Retention", 740, retention),
         ("forecast", "Demand forecast", 940, forecast),
         ("churn", "Churn", 820, churn),
+        ("products", "Products", 860, products),
+        ("whatif", "What-if", 760, whatif),
     ]
 
 
@@ -655,6 +854,9 @@ def measures_markdown() -> str:
         "this file in sync. Source: CSV files from `uv run export-powerbi` (folder `data\\export\\powerbi`).",
         "SQL twins of the first seven measures and of Customers Scored, Repeat Customer Rate and Top 20 Percent Share are in `sql/powerbi_reference_values.sql`; the values",
         "in `reference_values.json` are what the cards show for the whole data set (no slicer).",
+        "The what-if measures (`Scenario Net Sales`, `Cancel Scenario Net Sales`) have SQL twins at the",
+        "default selection price +5 %, elasticity -1.2, 25 % of cancelled value kept; with those",
+        "selected the cards must show `scenario_net_sales` and `cancel_scenario_net_sales`.",
         "",
         "## Relationships (many to one, single direction)",
         "",
@@ -699,10 +901,15 @@ def export_powerbi(warehouse: Path, out_dir: Path) -> dict[str, int]:
     counts.update({k: v for k, v in export_eda(warehouse, out_dir).items() if k in EDA_TABLES})
     counts.update(export_customers(warehouse, out_dir))
     counts["forecast_backtest_rows"] = export_forecast(warehouse, out_dir)["forecasts"]
+    counts.update(export_products(warehouse, out_dir))
     counts["churn_candidates"] = export_churn(warehouse, out_dir)["candidates"]
     assert set(CUSTOMER_QUERIES) <= set(TABLES)
     for extra in set(QUERIES) - set(EDA_TABLES):
         (out_dir / f"{extra}.csv").unlink(missing_ok=True)
+    for table, (col, values) in WHATIF_VALUES.items():
+        (out_dir / f"{table}.csv").write_text(
+            "\n".join([col, *map(str, values)]) + "\n", encoding="utf-8"
+        )
     (out_dir / "reference_values.json").write_text(
         json.dumps(reference, indent=2), encoding="utf-8"
     )

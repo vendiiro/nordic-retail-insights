@@ -33,6 +33,7 @@ uv run export-eda      # EDA CSVs -> data/export/eda/
 uv run export-customers  # RFM, Pareto, cohorts -> data/export/customers/
 uv run export-forecast   # weekly demand forecast backtest -> data/export/forecast/
 uv run export-churn      # churn models, calibration, candidate list -> data/export/churn/
+uv run export-products   # ABC classes and basket pairs -> data/export/products/
 uv run export-powerbi  # CSVs for the Power BI model -> data/export/powerbi/
 uv run build-powerbi   # writes powerbi/nordic_retail.pbip (open in Power BI Desktop)
 uv run pytest
