@@ -168,7 +168,7 @@ def test_scenario_formulas_match_reference_values(fixture_export):
     )
     dax = {n: d for items in powerbi.MEASURES.values() for n, d, _ in items}
     assert dax["Scenario Net Sales"] == (
-        "[Net Sales] * ( 1 + [Price Change] ) * ( 1 + [Elasticity] * [Price Change] )"
+        "[Net Sales] * ( 1 + [Price Change] ) * ( 1 + [Price Elasticity] * [Price Change] )"
     )
     assert (
         dax["Cancel Scenario Net Sales"] == "[Net Sales] + [Cancelled Value] * [Cancel Reduction]"
@@ -183,3 +183,11 @@ def test_whatif_parameter_tables(fixture_export):
     assert 5 in powerbi.WHATIF_VALUES["whatif_price"][1]
     assert -1.2 in powerbi.WHATIF_VALUES["whatif_elasticity"][1]
     assert 25 in powerbi.WHATIF_VALUES["whatif_cancel"][1]
+
+
+def test_measure_names_do_not_clash_with_columns():
+    """Power BI refuses a measure named like a column of its table (case-insensitive)."""
+    for table, items in powerbi.MEASURES.items():
+        columns = {c.lower() for c, _ in powerbi.TABLES[table]}
+        for name, _, _ in items:
+            assert name.lower() not in columns, (table, name)
