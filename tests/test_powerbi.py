@@ -62,6 +62,8 @@ def test_reference_values_hand_counted(fixture_export):
         "average_order_value": 18.0,
         "buying_customers": 1,  # invoice 1002 has no customer ID
         "cancellation_rate": 0.1111,
+        "scenario_net_sales": 31.58,  # 32 x 1.05 x (1 - 1.2 x 0.05) = 31.584
+        "cancel_scenario_net_sales": 33.0,  # 32 + 4 x 0.25
         "customers_scored": 1,  # only customer 13085 has an order of their own
         "repeat_customer_rate": 0.0,
         "top_20_percent_share": 1.0,
@@ -73,6 +75,10 @@ def test_every_measure_has_a_reference_value():
                 "buying_customers", "cancellation_rate", "customers_scored", "repeat_customer_rate",
                 "top_20_percent_share"}  # fmt: skip
     assert set(powerbi.REFERENCE.values()) == sql_keys
+    assert set(powerbi.SCENARIO_REFERENCE.values()) == {
+        "scenario_net_sales",
+        "cancel_scenario_net_sales",
+    }
     names = {n for items in powerbi.MEASURES.values() for n, _, _ in items}
     assert set(powerbi.REFERENCE) <= names
 
@@ -141,9 +147,39 @@ def test_model_files_and_parameter(project):
         "forecast",
         "churn",
         "products",
+        "whatif",
     ]
 
 
 def test_measure_docs_are_in_sync():
     docs = (powerbi.ROOT / "docs" / "powerbi" / "measures.md").read_text(encoding="utf-8")
     assert docs == powerbi.measures_markdown(), "run `uv run build-powerbi --write-docs`"
+
+
+def test_scenario_formulas_match_reference_values(fixture_export):
+    """DAX scenario measures use the same arithmetic as the SQL twin in reference_values.json."""
+    ref = json.loads((fixture_export / "reference_values.json").read_text(encoding="utf-8"))
+    sc = powerbi.SCENARIO
+    price = ref["net_sales"] * (1 + sc["price"]) * (1 + sc["elasticity"] * sc["price"])
+    assert round(price, 2) == ref["scenario_net_sales"]
+    assert (
+        round(ref["net_sales"] + ref["cancelled_value"] * sc["cancel"], 2)
+        == ref["cancel_scenario_net_sales"]
+    )
+    dax = {n: d for items in powerbi.MEASURES.values() for n, d, _ in items}
+    assert dax["Scenario Net Sales"] == (
+        "[Net Sales] * ( 1 + [Price Change] ) * ( 1 + [Elasticity] * [Price Change] )"
+    )
+    assert (
+        dax["Cancel Scenario Net Sales"] == "[Net Sales] + [Cancelled Value] * [Cancel Reduction]"
+    )
+
+
+def test_whatif_parameter_tables(fixture_export):
+    for table, (col, values) in powerbi.WHATIF_VALUES.items():
+        lines = (fixture_export / f"{table}.csv").read_text(encoding="utf-8").split()
+        assert lines[0] == col and [float(v) for v in lines[1:]] == [float(v) for v in values]
+    # Defaults of the reference check are selectable values.
+    assert 5 in powerbi.WHATIF_VALUES["whatif_price"][1]
+    assert -1.2 in powerbi.WHATIF_VALUES["whatif_elasticity"][1]
+    assert 25 in powerbi.WHATIF_VALUES["whatif_cancel"][1]

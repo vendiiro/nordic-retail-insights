@@ -30,3 +30,6 @@
 
 ## 2026-12-03 (task 8)
 - ABC classification and basket pairs (`export-products`), Power BI products page.
+
+## 2026-12-03 (task 9)
+- What-if page with parameter tables, scenario measures and SQL reference values for the default selection.
