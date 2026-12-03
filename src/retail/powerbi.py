@@ -1,0 +1,382 @@
+# ruff: noqa: E501  (DAX strings are kept on one line)
+"""Power BI project for the retail star schema: CSV export, model, report pages, measure docs.
+
+`uv run export-powerbi`  writes the model CSVs, the EDA CSVs and reference_values.json
+                         to data/export/powerbi/ (needs `uv run build-marts`).
+`uv run build-powerbi`   writes powerbi/nordic_retail.pbip (model + report as code); open it in
+                         Power BI Desktop and refresh. `--write-docs` rewrites docs/powerbi/measures.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from pathlib import Path
+
+import duckdb
+
+from retail.eda import QUERIES, SQL_DIR, export_eda
+from retail.pbip import (
+    build_model,
+    build_report,
+    column,
+    kpi,
+    measure,
+    slicer,
+    sort_column,
+    sort_measure,
+    textbox,
+    visual,
+    write_project_file,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "powerbi"
+NAME = "nordic_retail"
+EXPORT_DIR = ROOT / "data" / "export" / "powerbi"
+THEME = OUT / "assets" / "CY24SU10.json"
+
+FCT, DATE, COUNTRY = "fct_sales_line", "dim_date", "dim_country"
+QUALITY, DIST, HEAT, COUNTRY_EDA, LARGEST = (
+    "eda_quality_summary",
+    "eda_order_value_distribution",
+    "eda_weekday_hour",
+    "eda_country_sales",
+    "eda_largest_orders",
+)
+
+# Table -> (column, kind). Order and names must match the CSV headers (checked by tests).
+TABLES: dict[str, list[tuple[str, str]]] = {
+    FCT: [
+        ("line_id", "int"), ("invoice", "text"), ("stock_code", "text"), ("customer_id", "int"),
+        ("country", "text"), ("date_key", "date"), ("quantity", "int"), ("unit_price", "num"),
+        ("line_amount", "num"), ("is_cancellation", "bool"), ("counts_as_sales", "bool"),
+    ],
+    DATE: [
+        ("date_key", "date"), ("year", "int"), ("quarter", "int"), ("month", "int"),
+        ("year_month", "text"), ("month_name", "text"), ("iso_weekday", "int"),
+        ("weekday_name", "text"),
+    ],
+    COUNTRY: [("country", "text"), ("is_domestic", "bool")],
+    QUALITY: [("check_name", "text"), ("lines", "int"), ("share_of_lines", "num")],
+    DIST: [
+        ("bucket_label", "text"), ("bucket_from", "num"), ("bucket_to", "num"),
+        ("orders", "int"), ("order_value_total", "num"),
+    ],
+    HEAT: [
+        ("iso_weekday", "int"), ("weekday_name", "text"), ("hour_of_day", "int"),
+        ("orders", "int"), ("order_value_total", "num"),
+    ],
+    LARGEST: [
+        ("invoice", "text"), ("invoice_ts", "text"), ("country", "text"), ("customer_id", "int"),
+        ("lines", "int"), ("units", "int"), ("order_value", "num"), ("reversed_share", "num"),
+    ],
+}  # fmt: skip
+
+# Columns written to CSV for the model tables (the rest of the EDA CSVs come from sql/eda_*.sql).
+MODEL_SQL = {
+    FCT: "select line_id, invoice, stock_code, customer_id, country, date_key, quantity, "
+    "unit_price, line_amount, is_cancellation, counts_as_sales from fct_sales_line order by line_id",
+    DATE: "select date_key, year, quarter, month, year_month, month_name, iso_weekday, "
+    "weekday_name from dim_date order by date_key",
+    COUNTRY: "select country, is_domestic from dim_country order by country",
+}
+# EDA tables the model uses (eda_monthly_sales is replaced by DAX over dim_date).
+EDA_TABLES = (QUALITY, DIST, HEAT, LARGEST)
+
+SORT_BY = {(HEAT, "weekday_name"): "iso_weekday", (DATE, "month_name"): "month",
+           (DATE, "weekday_name"): "iso_weekday", (DIST, "bucket_label"): "bucket_from"}  # fmt: skip
+
+# (from table, from column, to table, to column, active). Disconnected EDA tables stay unrelated.
+RELATIONSHIPS = [
+    (FCT, "date_key", DATE, "date_key", True),
+    (FCT, "country", COUNTRY, "country", True),
+]
+
+SALES = f"{FCT}[counts_as_sales] = TRUE ()"
+MEASURES = {
+    FCT: [
+        ("Net Sales", f"CALCULATE ( SUM ( {FCT}[line_amount] ), {SALES} )", "#,0.00"),
+        ("Gross Sales",
+         f"CALCULATE ( SUM ( {FCT}[line_amount] ), {SALES}, {FCT}[is_cancellation] = FALSE () )",
+         "#,0.00"),
+        ("Cancelled Value",
+         f"-CALCULATE ( SUM ( {FCT}[line_amount] ), {SALES}, {FCT}[is_cancellation] = TRUE () )",
+         "#,0.00"),
+        ("Orders",
+         f"CALCULATE ( DISTINCTCOUNT ( {FCT}[invoice] ), {SALES}, {FCT}[is_cancellation] = FALSE () )",
+         "#,0"),
+        ("Average Order Value", "DIVIDE ( [Gross Sales], [Orders] )", "#,0.00"),
+        ("Buying Customers",
+         f"CALCULATE ( DISTINCTCOUNT ( {FCT}[customer_id] ), {SALES}, {FCT}[is_cancellation] = FALSE () )",
+         "#,0"),
+        ("Cancellation Rate", "DIVIDE ( [Cancelled Value], [Gross Sales] )", "0.0%"),
+        ("Net Sales PY",
+         f"CALCULATE ( [Net Sales], SAMEPERIODLASTYEAR ( {DATE}[date_key] ) )", "#,0.00"),
+        ("Net Sales Share",
+         f"DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], REMOVEFILTERS ( {COUNTRY} ) ) )", "0.0%"),
+    ],
+    QUALITY: [("Check Lines", f"SUM ( {QUALITY}[lines] )", "#,0")],
+    DIST: [("Orders in Bucket", f"SUM ( {DIST}[orders] )", "#,0")],
+    HEAT: [("Heat Orders", f"SUM ( {HEAT}[orders] )", "#,0")],
+}  # fmt: skip
+
+# Measure -> key in reference_values.json (SQL twin in sql/powerbi_reference_values.sql).
+REFERENCE = {
+    "Net Sales": "net_sales", "Gross Sales": "gross_sales", "Cancelled Value": "cancelled_value",
+    "Orders": "orders", "Average Order Value": "average_order_value",
+    "Buying Customers": "buying_customers", "Cancellation Rate": "cancellation_rate",
+}  # fmt: skip
+
+
+def report_pages() -> list:
+    summary = [
+        textbox("title", 20, 8, 1240, 40, "Executive summary: sales, orders and customers", 22, 1),
+        textbox(
+            "note",
+            20,
+            50,
+            1240,
+            30,
+            "GBP, after cleaning (repeat lines counted once; postage, zero prices and "
+            "adjustments excluded). UK online retailer, Dec 2009 - 9 Dec 2011; Dec 2011 is partial.",
+            11,
+            2,
+        ),
+        slicer("s_year", 20, 90, 240, DATE, "year", 3, "Year"),
+        slicer("s_country", 280, 90, 300, COUNTRY, "country", 4, "Country"),
+        kpi("k_net", 20, 190, "Net Sales", FCT, 5),
+        kpi("k_orders", 270, 190, "Orders", FCT, 6),
+        kpi("k_aov", 520, 190, "Average Order Value", FCT, 7),
+        kpi("k_cust", 770, 190, "Buying Customers", FCT, 8),
+        kpi("k_cancel", 1020, 190, "Cancellation Rate", FCT, 9),
+        visual(
+            "l_trend",
+            20,
+            305,
+            780,
+            400,
+            "lineChart",
+            {
+                "Category": [column(DATE, "year_month")],
+                "Y": [measure("Net Sales", FCT), measure("Net Sales PY", FCT)],
+            },
+            10,
+            heading="Net sales by month, with the same month a year earlier",
+            sort=sort_column(DATE, "year_month"),
+        ),
+        visual(
+            "b_country",
+            820,
+            305,
+            440,
+            400,
+            "clusteredBarChart",
+            {"Category": [column(COUNTRY, "country")], "Y": [measure("Net Sales", FCT)]},
+            11,
+            heading="Net sales by country",
+            sort=sort_measure(FCT, "Net Sales"),
+        ),
+    ]
+    quality = [
+        textbox(
+            "title", 20, 8, 1240, 40, "EDA and data quality: can the numbers be trusted?", 22, 1
+        ),
+        textbox(
+            "note",
+            20,
+            50,
+            1240,
+            30,
+            "Every figure comes from reviewed SQL (docs/eda.md). The raw file is kept whole; "
+            "cleaning is done with flags in the staging layer.",
+            11,
+            2,
+        ),
+        visual(
+            "b_quality",
+            20,
+            90,
+            620,
+            340,
+            "clusteredBarChart",
+            {"Category": [column(QUALITY, "check_name")], "Y": [measure("Check Lines", QUALITY)]},
+            3,
+            heading="Raw lines affected by each check",
+        ),
+        visual(
+            "h_value",
+            660,
+            90,
+            600,
+            340,
+            "clusteredColumnChart",
+            {"Category": [column(DIST, "bucket_label")], "Y": [measure("Orders in Bucket", DIST)]},
+            4,
+            heading="Orders by order value (GBP, log scale buckets)",
+            sort=sort_column(DIST, "bucket_label"),
+        ),
+        visual(
+            "c_cancel",
+            20,
+            450,
+            620,
+            300,
+            "clusteredColumnChart",
+            {"Category": [column(DATE, "year_month")], "Y": [measure("Cancelled Value", FCT)]},
+            5,
+            heading="Cancelled value by month (GBP)",
+            sort=sort_column(DATE, "year_month"),
+        ),
+        visual(
+            "m_heat",
+            660,
+            450,
+            600,
+            300,
+            "pivotTable",
+            {
+                "Rows": [column(HEAT, "weekday_name")],
+                "Columns": [column(HEAT, "hour_of_day")],
+                "Values": [measure("Heat Orders", HEAT)],
+            },
+            6,
+            heading="Orders by weekday and hour",
+        ),
+        visual(
+            "t_largest",
+            20,
+            770,
+            1240,
+            190,
+            "tableEx",
+            {"Values": [column(LARGEST, c) for c, _ in TABLES[LARGEST]]},
+            7,
+            heading="Largest orders: check outliers before modelling",
+            sort=sort_column(LARGEST, "order_value", "Descending"),
+        ),
+    ]
+    return [
+        ("summary", "Executive summary", 720, summary),
+        ("quality", "EDA and data quality", 980, quality),
+    ]
+
+
+def measures_markdown() -> str:
+    lines = [
+        "# Power BI measures (DAX)",
+        "",
+        "Generated by `uv run build-powerbi --write-docs` from `src/retail/powerbi.py`; a test keeps",
+        "this file in sync. Source: CSV files from `uv run export-powerbi` (folder `data\\export\\powerbi`).",
+        "SQL twins of the first seven measures are in `sql/powerbi_reference_values.sql`; the values",
+        "in `reference_values.json` are what the cards show for the whole data set (no slicer).",
+        "",
+        "## Relationships (many to one, single direction)",
+        "",
+        "| From | To | Active |",
+        "|---|---|---|",
+    ]
+    for ft, fc, tt, tc, active in RELATIONSHIPS:
+        lines.append(f"| {ft}[{fc}] | {tt}[{tc}] | {'yes' if active else 'no'} |")
+    lines += [
+        "",
+        "The EDA tables (`eda_*`) are deliberately not related to the model: each holds a",
+        "finished query result from `sql/`.",
+        "",
+        "## Measures",
+        "",
+        "```dax",
+    ]
+    for items in MEASURES.values():
+        for name, dax, _fmt in items:
+            lines += [f"{name} =", f"    {dax}", ""]
+    lines += [
+        "```",
+        "",
+        "`Net Sales PY` and the monthly trend need the contiguous `dim_date` (one row per day).",
+        "Dec 2011 holds only 9 days, so its year-on-year comparison is not like for like.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def export_powerbi(warehouse: Path, out_dir: Path) -> dict[str, int]:
+    """Model CSVs, EDA CSVs and reference_values.json; header order checked against TABLES."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    counts = {}
+    with duckdb.connect(str(warehouse), read_only=True) as conn:
+        for table, sql in MODEL_SQL.items():
+            target = (out_dir / f"{table}.csv").as_posix()
+            conn.execute(f"copy ({sql}) to '{target}' (header, delimiter ',')")
+            counts[table] = conn.execute(f"select count(*) from read_csv('{target}')").fetchone()[0]
+        ref_sql = (SQL_DIR / "powerbi_reference_values.sql").read_text(encoding="utf-8")
+        cur = conn.execute(ref_sql)
+        reference = dict(zip([d[0] for d in cur.description], cur.fetchone(), strict=True))
+    counts.update({k: v for k, v in export_eda(warehouse, out_dir).items() if k in EDA_TABLES})
+    for extra in set(QUERIES) - set(EDA_TABLES):
+        (out_dir / f"{extra}.csv").unlink(missing_ok=True)
+    (out_dir / "reference_values.json").write_text(
+        json.dumps(reference, indent=2), encoding="utf-8"
+    )
+    check_exports(out_dir)
+    return counts
+
+
+def check_exports(folder: Path) -> None:
+    """Fail clearly if a CSV is missing or its header no longer matches the model."""
+    import csv
+
+    for table, columns in TABLES.items():
+        path = folder / f"{table}.csv"
+        if not path.is_file():
+            raise SystemExit(f"Missing export file: {path}")
+        with path.open(encoding="utf-8", newline="") as handle:
+            header = next(csv.reader(handle), [])
+        if header != [name for name, _ in columns]:
+            raise SystemExit(f"{path.name}: header {header} does not match the model")
+
+
+def build_project(out: Path, export_dir: Path) -> Path:
+    for sub in (f"{NAME}.SemanticModel", f"{NAME}.Report"):
+        shutil.rmtree(out / sub, ignore_errors=True)
+    build_model(out / f"{NAME}.SemanticModel", export_dir, TABLES, RELATIONSHIPS, MEASURES, SORT_BY)
+    build_report(out / f"{NAME}.Report", THEME.read_bytes(), NAME, report_pages())
+    project = out / f"{NAME}.pbip"
+    write_project_file(project, NAME)
+    return project
+
+
+def export_main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Write the CSV files the Power BI model imports.")
+    parser.add_argument("--warehouse", type=Path, default=Path("data/warehouse/retail.duckdb"))
+    parser.add_argument("--out-dir", type=Path, default=EXPORT_DIR)
+    args = parser.parse_args(argv)
+    if not args.warehouse.exists():
+        raise SystemExit(f"{args.warehouse} not found. Run `uv run build-marts` first.")
+    for name, n in export_powerbi(args.warehouse, args.out_dir).items():
+        print(f"{name}: {n:,} rows")
+    print(f"Wrote {args.out_dir / 'reference_values.json'}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Generate the Power BI project (PBIP).")
+    parser.add_argument("--export-dir", type=Path, default=EXPORT_DIR)
+    parser.add_argument("--output-dir", type=Path, default=OUT)
+    parser.add_argument(
+        "--write-docs", action="store_true", help="rewrite docs/powerbi/measures.md"
+    )
+    args = parser.parse_args(argv)
+    if args.write_docs:
+        (ROOT / "docs" / "powerbi" / "measures.md").write_text(
+            measures_markdown(), encoding="utf-8"
+        )
+        print("Wrote docs/powerbi/measures.md")
+        return
+    export_dir = args.export_dir.resolve()
+    check_exports(export_dir)
+    project = build_project(args.output_dir, export_dir)
+    print(f"Wrote {project.resolve()}\nExportFolder = {export_dir}")
+
+
+if __name__ == "__main__":
+    main()

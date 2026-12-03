@@ -17,6 +17,8 @@ make-sample = "retail.sample:main"
 profile-data = "retail.profile:main"
 build-marts = "retail.build:main"
 export-eda = "retail.eda:main"
+export-powerbi = "retail.powerbi:export_main"
+build-powerbi = "retail.powerbi:main"
 
 [dependency-groups]
 dev = [
