@@ -11,8 +11,8 @@ separate from `nordic-data-platform`, whose ERP/cloud plan continues unchanged.
 | 2 | dbt staging + star schema: `fct_sales_line`, `dim_customer`, `dim_product`, `dim_date`, `dim_country` + tests | Done (PR #3, #4), verified on real data |
 | 3 | EDA and data quality: reviewed SQL, CSV exports and tested numbers for report page 2 | Done (PR #5), verified on real data |
 | 4 | Power BI project as code (PBIP generator), pages 1-2, DAX measures in `docs/powerbi/measures.md` | Done (PR #6); Desktop check pending |
-| 5 | RFM, cohorts and Pareto (dbt + SQL) + report pages 3-4 | PR open |
-| 6 | Weekly demand forecast backtest: seasonal naive, Ridge, gradient boosting, MLP + page 5 | |
+| 5 | RFM, cohorts and Pareto (dbt + SQL) + report pages 3-4 | Done (PR #7) |
+| 6 | Weekly demand forecast backtest: seasonal naive, Ridge, gradient boosting, MLP + page 5 | PR open |
 | 7 | Churn models (logistic, tree ensemble, MLP), time cut-off, 90-day label, calibration, candidate list + page 6 | |
 | 8 | Basket analysis (lift) and ABC + page 4 | |
 | 9 | What-if page 7, DAX reference values checked against SQL | |

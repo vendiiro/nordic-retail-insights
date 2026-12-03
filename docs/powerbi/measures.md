@@ -78,6 +78,24 @@ Top 20 Percent Share =
 Retention =
     DIVIDE ( SUM ( customer_cohorts[customers_active] ), SUM ( customer_cohorts[cohort_size] ) )
 
+Weekly Net Sales =
+    SUM ( forecast_weekly[net_sales] )
+
+Actual Weekly Sales =
+    AVERAGE ( forecast_backtest[actual] )
+
+Forecast Weekly Sales =
+    SUM ( forecast_backtest[forecast] )
+
+WAPE =
+    AVERAGE ( forecast_metrics[wape] )
+
+MAE =
+    AVERAGE ( forecast_metrics[mae] )
+
+Skill vs Seasonal Naive =
+    AVERAGE ( forecast_metrics[skill_vs_seasonal_naive] )
+
 ```
 
 `Net Sales PY` and the monthly trend need the contiguous `dim_date` (one row per day).

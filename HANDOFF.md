@@ -2,6 +2,15 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (task 6) — weekly demand forecast
+
+- Branch `task-6-forecast`: `sql/forecast_weekly.sql`, `src/retail/forecast.py`, `uv run export-forecast`,
+  Power BI page 5 (backtest lines per model, actuals, WAPE bar, metrics table), 38 tests. Method and limits: `docs/forecast.md`.
+- PR #7 (task 5) is merged. Real-file customer results (`docs/customers.md`) and real forecast results
+  (`docs/forecast.md`) still need a run on the owner's PC: `git pull; uv sync; uv run build-marts; uv run export-customers; uv run export-forecast; uv run export-powerbi; uv run build-powerbi`.
+- Sample results are synthetic and say nothing about the real retailer.
+- Next: task 7 (churn models: logistic, tree ensemble, MLP; time cut-off, 90-day label, calibration, candidate list + page 6).
+
 ## 2026-12-03 (task 5) — customers
 
 - Branch `task-5-customers`: dbt `customer_orders`, `customer_rfm`; SQL `customer_*`; `uv run export-customers`;
