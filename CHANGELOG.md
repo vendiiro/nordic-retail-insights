@@ -18,3 +18,6 @@
 
 ## 2026-12-03 (task 4)
 - Power BI project as code (`export-powerbi`, `build-powerbi`), pages 1-2, measures doc, reference values, tests; `eda_largest_orders` gets `reversed_share`; real EDA results in docs/eda.md.
+
+## 2026-12-03 (task 5)
+- customer_orders and customer_rfm marts, RFM segments, Pareto, cohorts, `export-customers`, Power BI pages 3-4, dim_date.date_key is a date.

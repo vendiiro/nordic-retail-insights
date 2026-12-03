@@ -36,3 +36,34 @@ models:
   - name: dim_country
     columns:
       - {name: country, tests: [unique, not_null]}
+  - name: customer_orders
+    columns:
+      - name: invoice
+        tests: [unique, not_null]
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_id}
+  - name: customer_rfm
+    columns:
+      - {name: customer_id, tests: [unique, not_null]}
+      - name: r_score
+        tests:
+          - accepted_values:
+              arguments: {values: [1, 2, 3, 4, 5]}
+      - name: f_score
+        tests:
+          - accepted_values:
+              arguments: {values: [1, 2, 3, 4, 5]}
+      - name: m_score
+        tests:
+          - accepted_values:
+              arguments: {values: [1, 2, 3, 4, 5]}
+      - name: segment
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Champions, Potential loyalists, New customers, Loyal customers,
+                         Needs attention, At risk, Hibernating]

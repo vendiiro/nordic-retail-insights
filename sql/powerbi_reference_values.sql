@@ -16,5 +16,15 @@ select
     round(
         -sum(line_amount) filter (where is_cancellation)
         / sum(line_amount) filter (where not is_cancellation), 4
-    ) as cancellation_rate
+    ) as cancellation_rate,
+    (select count(*) from customer_rfm) as customers_scored,
+    (select round(count(*) filter (where frequency > 1) * 1.0 / count(*), 4) from customer_rfm)
+        as repeat_customer_rate,
+    (
+        select round(sum(net_sales) filter (where decile <= 2) / sum(net_sales), 4)
+        from (
+            select net_sales, ntile(10) over (order by net_sales desc, customer_id) as decile
+            from customer_rfm where net_sales > 0
+        )
+    ) as top_20_percent_share
 from sales

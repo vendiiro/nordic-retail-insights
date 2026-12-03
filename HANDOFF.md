@@ -2,6 +2,16 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (task 5) — customers
+
+- Branch `task-5-customers`: dbt `customer_orders`, `customer_rfm`; SQL `customer_*`; `uv run export-customers`;
+  Power BI pages 3 (Customers) and 4 (Retention); 30 tests. Definitions in `docs/customers.md`.
+- Real run of PR #6 on the owner's PC: reference values net sales 18,926,266.18, orders 39,516,
+  average order 497.08, buying customers 5,852, cancellation rate 3.65 %. 90 known customers appear
+  only with cancellations (5,942 - 5,852).
+- Not verified: the report in Power BI Desktop (owner to open `powerbi\nordic_retail.pbip`), real-file customer results.
+- Next: task 6 (weekly demand forecast backtest: seasonal naive, Ridge, gradient boosting, MLP + page 5).
+
 ## 2026-12-03 (task 4) — Power BI project, pages 1-2
 
 - Branch `task-4-powerbi-project`. `uv run export-powerbi` + `uv run build-powerbi` produce

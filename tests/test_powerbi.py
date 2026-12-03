@@ -62,12 +62,16 @@ def test_reference_values_hand_counted(fixture_export):
         "average_order_value": 18.0,
         "buying_customers": 1,  # invoice 1002 has no customer ID
         "cancellation_rate": 0.1111,
+        "customers_scored": 1,  # only customer 13085 has an order of their own
+        "repeat_customer_rate": 0.0,
+        "top_20_percent_share": 1.0,
     }
 
 
 def test_every_measure_has_a_reference_value():
     sql_keys = {"net_sales", "gross_sales", "cancelled_value", "orders", "average_order_value",
-                "buying_customers", "cancellation_rate"}  # fmt: skip
+                "buying_customers", "cancellation_rate", "customers_scored", "repeat_customer_rate",
+                "top_20_percent_share"}  # fmt: skip
     assert set(powerbi.REFERENCE.values()) == sql_keys
     names = {n for items in powerbi.MEASURES.values() for n, _, _ in items}
     assert set(powerbi.REFERENCE) <= names
@@ -129,7 +133,7 @@ def test_model_files_and_parameter(project):
     assert "fromColumn: fct_sales_line.date_key" in rel and "toColumn: dim_country.country" in rel
     assert (out / "nordic_retail.pbip").exists()
     pages = json.loads((out / "nordic_retail.Report/definition/pages/pages.json").read_text())
-    assert pages["pageOrder"] == ["summary", "quality"]
+    assert pages["pageOrder"] == ["summary", "quality", "customers", "retention"]
 
 
 def test_measure_docs_are_in_sync():

@@ -3,7 +3,7 @@ with bounds as (
     from {{ ref('stg_sales_lines') }}
 )
 select
-    d as date_key,
+    cast(d as date) as date_key,
     year(d) as year,
     quarter(d) as quarter,
     month(d) as month,

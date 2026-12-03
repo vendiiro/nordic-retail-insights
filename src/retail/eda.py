@@ -30,16 +30,21 @@ def run_query(conn: duckdb.DuckDBPyConnection, name: str):
     return columns, cur.fetchall()
 
 
-def export_eda(warehouse: Path, out_dir: Path) -> dict[str, int]:
+def export_queries(warehouse: Path, out_dir: Path, names: tuple[str, ...]) -> dict[str, int]:
+    """Run sql/<name>.sql for each name; write <name>.csv; return the row counts."""
     out_dir.mkdir(parents=True, exist_ok=True)
     counts: dict[str, int] = {}
     with duckdb.connect(str(warehouse), read_only=True) as conn:
-        for name in QUERIES:
+        for name in names:
             sql = (SQL_DIR / f"{name}.sql").read_text(encoding="utf-8").strip().rstrip(";")
             target = (out_dir / f"{name}.csv").as_posix()
             conn.execute(f"copy ({sql}) to '{target}' (header, delimiter ',')")
             counts[name] = conn.execute(f"select count(*) from read_csv('{target}')").fetchone()[0]
     return counts
+
+
+def export_eda(warehouse: Path, out_dir: Path) -> dict[str, int]:
+    return export_queries(warehouse, out_dir, QUERIES)
 
 
 def main(argv: list[str] | None = None) -> None:
