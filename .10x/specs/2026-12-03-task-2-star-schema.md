@@ -23,4 +23,4 @@ Run on the real file with `uv run build-marts` (owner's PC).
 
 ## Open
 Repeat lines may be genuine double scans; they are removed from the fact table and counted
-(12,133 in the real file). Revisit if the net-sales gap against the profile matters to a page.
+(34,335 in the real file: 12,133 within a sheet and 22,202 across the overlapping sheets). Revisit if the net-sales gap against the profile matters to a page.

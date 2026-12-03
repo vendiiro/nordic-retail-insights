@@ -51,12 +51,15 @@ zip SHA-256 `572e36277c2390fbfde10664750731e0a86f55e33470d91919085f0408e67bfb`
 | Non-product lines | 6,093 | postage, manual, bank charges, ... |
 | Lines with price <= 0 | 6,207 | |
 | Negative quantity, not a cancellation | 3,457 | adjustments and write-offs, not sales |
-| Exact duplicate lines | 12,133 | |
-| Net sales (product lines, GBP) | 19,382,476.01 | sales minus cancellations, price > 0 |
+| Exact repeat lines, within a sheet | 12,133 | |
+| Exact repeat lines, across the two sheets | 22,202 | the sheets overlap on 2010-12-01 to 2010-12-09 |
+| Exact repeat lines, total | 34,335 | all but the first copy |
+| Net sales (product lines, GBP), repeat lines counted twice | 19,382,476.01 | first run of task 1, before the overlap was found |
+| Net sales (product lines, GBP), repeat lines once | 18,926,266.18 | the figure used from task 2 on |
 
 Cleaning decisions for the staging layer (task 2) follow from this: rows without a customer ID
 count towards revenue but are excluded from customer-level analyses (RFM, cohorts, churn); exact
-duplicates are reviewed before they are dropped (they can be genuine repeated scans); non-product
+exact repeat lines are dropped from the fact table and counted (the sheet overlap is a certain duplicate; within-sheet repeats may be genuine repeated scans, so the count stays visible in the profile); non-product
 codes and non-positive prices are kept in a separate flag, not silently deleted; negative quantities
 without a cancellation invoice are treated as adjustments. The synthetic sample mimics the types of
 quirks but not these shares (for example it has no negative quantities outside cancellations), so
@@ -71,3 +74,14 @@ line, net sales).
 
 `uv run build-marts` (real file) or `uv run build-marts --sample` runs dbt staging and marts in
 `data/warehouse/retail.duckdb`. Rules and model list: `.10x/specs/2026-12-03-task-2-star-schema.md`.
+
+## Findings from the first real build (2026-12-03, owner's PC)
+
+- `fct_sales_line` has 1,033,036 rows (1,067,371 minus 34,335 repeat lines); `dim_customer` 5,942,
+  `dim_product` 5,304 stock codes, `dim_country` 43, `dim_date` 739 days. Net sales 18,926,266.18.
+- The first expectation (1,055,238 fact rows) only removed repeats within a sheet. The workbook's
+  sheets overlap: "Year 2009-2010" runs to 2010-12-09 and "Year 2010-2011" starts on 2010-12-01, so
+  those days appear twice (22,202 lines). They are counted once. `profile-data` now reports
+  repeats within sheets, across sheets and in total.
+- One real cancellation invoice with a positive quantity exists (C496350, code M "Manual", 373.57).
+  The dbt test on cancellation quantities covers product lines only.

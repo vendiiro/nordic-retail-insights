@@ -79,9 +79,10 @@ def test_reconciles_with_profile(sample_run):
     assert q(wh, "select count(*) from fct_sales_line") == [
         (p["rows_total"] - p["duplicate_lines"],)
     ]
-    # Profile net sales keeps repeat lines; staging does too, the fact table drops them.
-    (net_stg,) = q(wh, "select sum(line_amount) from stg_sales_lines where counts_as_sales")[0]
-    assert round(net_stg, 2) == p["net_sales"]
+    # Profile and fact both count a repeated line (also across the overlapping sheets) once.
+    (net_fct,) = q(wh, "select sum(line_amount) from fct_sales_line where counts_as_sales")[0]
+    assert round(net_fct, 2) == p["net_sales"]
+    assert p["duplicate_lines_across_sheets"] > 0
     assert q(wh, "select count(*) from stg_sales_lines where not has_customer") == [
         (p["missing_customer_lines"],)
     ]
@@ -89,3 +90,13 @@ def test_reconciles_with_profile(sample_run):
         (p["cancellation_lines"],)
     ]
     assert q(wh, "select count(*) from dim_customer") == [(p["customers"],)]
+
+
+def test_non_product_cancellation_with_positive_quantity_is_tolerated(tmp_path):
+    """Real file: invoice C496350, code M ("Manual"), quantity +1. dbt tests must still pass."""
+    rows = [
+        ["C1001", "M", "Manual", "1", "2010-02-01 08:24:00", "373.57", "", "United Kingdom", "s1"],
+        ["C1002", "85048", "BALL", "-1", "2010-02-02 08:24:00", "2.0", "13085", "France", "s1"],
+    ]
+    csv_path = write_csv(rows, tmp_path / "m.csv")
+    run_dbt(csv_path, tmp_path / "wh" / "retail.duckdb")

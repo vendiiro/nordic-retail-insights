@@ -5,3 +5,5 @@
 Next: task 2 (dbt staging + star schema) using the documented cleaning decisions.
 
 2026-12-03: Task 2 implemented (PR open): dbt staging + star schema, reconciled with the profile in pytest (12 tests). Real-file run on the owner's PC pending.
+
+2026-12-03: Real-file build found the sheet overlap (22,202 repeats across sheets) and one product-less cancellation with positive quantity; fixed in `fix-sheet-overlap`. Real figures: fact 1,033,036 rows, net sales 18,926,266.18, 5,942 customers.
