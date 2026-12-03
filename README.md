@@ -4,7 +4,7 @@ Executive Power BI analytics, EDA and machine learning (including a neural netwo
 retail data. A portfolio project: it shows SQL, data quality work, honest model evaluation and
 decision-oriented reporting in one pipeline. Educational use only; nothing here is business advice.
 
-Status: task 1 of 10 (data download, offline sample, first data-quality profile).
+Status: task 1 of 10 done (data download, offline sample, data-quality profile; verified on the real file).
 See [the plan](docs/PLAN.md) and [status](.10x/status.md).
 
 ## Data

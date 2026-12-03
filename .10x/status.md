@@ -1,7 +1,5 @@
 # Status
 
-2026-12-03: Repo created. Task 1 (data foundation) implemented: UCI download + conversion with
-manifest, synthetic offline sample, DuckDB data-quality profile, 9 tests, CI on Ubuntu and Windows.
-Not yet run against the real UCI file (cloud environment cannot reach archive.ics.uci.edu); the
-owner's first `uv run download-data` fills in `docs/data-source.md`.
-Next: task 2 (dbt staging + star schema).
+2026-12-03: Task 1 merged (PR #1) and verified on the real UCI file on the owner's Windows PC:
+1,067,371 rows, 9 tests pass, profile recorded in `docs/data-source.md`.
+Next: task 2 (dbt staging + star schema) using the documented cleaning decisions.

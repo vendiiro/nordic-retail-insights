@@ -2,6 +2,17 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (later) — Task 1 verified on the real file
+
+- PR #1 merged. On the owner's PC the real download worked: 1,067,371 rows (525,461 + 541,910),
+  zip SHA-256 `572e3627...e67bfb` (full value in `docs/data-source.md`), 9 tests pass on Windows.
+- Real profile: 53,628 invoices, 5,942 customers, 22.8 % lines without customer ID, 19,494
+  cancellation lines, 12,133 duplicate lines, 3,457 negative quantities outside cancellations, net
+  sales GBP 19.38M. Table and cleaning decisions in `docs/data-source.md`.
+- The owner allowed Claude to run things on his PC (Remote Control) within safety limits and to ask
+  input with multiple-choice cards.
+- Next: task 2, dbt staging + star schema, using the cleaning decisions above.
+
 ## 2026-12-03 — Task 1: data foundation
 
 - Repo: `vendiiro/nordic-retail-insights` (created by the owner 2026-12-03; decision card chose
