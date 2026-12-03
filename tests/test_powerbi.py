@@ -191,3 +191,12 @@ def test_measure_names_do_not_clash_with_columns():
         columns = {c.lower() for c, _ in powerbi.TABLES[table]}
         for name, _, _ in items:
             assert name.lower() not in columns, (table, name)
+
+
+def test_customer_count_ignores_blank_customer_ids():
+    """DISTINCTCOUNT counts the blank customer_id (lines without a customer) as one value;
+    SQL count(distinct) does not. Desktop showed 5,853 instead of 5,852 until this was fixed."""
+    dax = {n: d for items in powerbi.MEASURES.values() for n, d, _ in items}
+    assert "DISTINCTCOUNTNOBLANK ( fct_sales_line[customer_id] )" in dax["Buying Customers"]
+    for name, text in dax.items():
+        assert "DISTINCTCOUNT ( fct_sales_line[customer_id] )" not in text, name

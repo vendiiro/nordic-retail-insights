@@ -37,7 +37,7 @@ Average Order Value =
     DIVIDE ( [Gross Sales], [Orders] )
 
 Buying Customers =
-    CALCULATE ( DISTINCTCOUNT ( fct_sales_line[customer_id] ), fct_sales_line[counts_as_sales] = TRUE (), fct_sales_line[is_cancellation] = FALSE () )
+    CALCULATE ( DISTINCTCOUNTNOBLANK ( fct_sales_line[customer_id] ), fct_sales_line[counts_as_sales] = TRUE (), fct_sales_line[is_cancellation] = FALSE () )
 
 Cancellation Rate =
     DIVIDE ( [Cancelled Value], [Gross Sales] )

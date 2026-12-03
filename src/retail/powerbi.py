@@ -195,7 +195,7 @@ MEASURES = {
          "#,0"),
         ("Average Order Value", "DIVIDE ( [Gross Sales], [Orders] )", "#,0.00"),
         ("Buying Customers",
-         f"CALCULATE ( DISTINCTCOUNT ( {FCT}[customer_id] ), {SALES}, {FCT}[is_cancellation] = FALSE () )",
+         f"CALCULATE ( DISTINCTCOUNTNOBLANK ( {FCT}[customer_id] ), {SALES}, {FCT}[is_cancellation] = FALSE () )",
          "#,0"),
         ("Cancellation Rate", "DIVIDE ( [Cancelled Value], [Gross Sales] )", "0.0%"),
         ("Net Sales PY",
