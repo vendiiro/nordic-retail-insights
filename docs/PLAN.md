@@ -1,0 +1,22 @@
+# Plan
+
+Full plan (Finnish, with page-by-page rationale): https://claude.ai/artifact/KmScCDa3Uj736Dnpsg7WZq
+
+Decision 2026-12-03: new public repo with open data (owner's choice on the decision card),
+separate from `nordic-data-platform`, whose ERP/cloud plan continues unchanged.
+
+| # | Task (half a day or less, one PR each) | State |
+|---|---|---|
+| 1 | Repo, UCI download + conversion with manifest, synthetic offline sample, first data-quality profile, CI (Ubuntu + Windows) | PR open |
+| 2 | dbt staging + star schema: `fct_sales_line`, `dim_customer`, `dim_product`, `dim_date`, `dim_country` + tests | |
+| 3 | EDA and data quality: SQL checks, notebook summary, tested numbers for the data-quality page | |
+| 4 | Power BI project as code (PBIP generator), pages 1-2, DAX measures in `docs/powerbi/measures.md` | |
+| 5 | RFM, cohorts and Pareto in SQL + page 3 | |
+| 6 | Weekly demand forecast backtest: seasonal naive, Ridge, gradient boosting, MLP + page 5 | |
+| 7 | Churn models (logistic, tree ensemble, MLP), time cut-off, 90-day label, calibration, candidate list + page 6 | |
+| 8 | Basket analysis (lift) and ABC + page 4 | |
+| 9 | What-if page 7, DAX reference values checked against SQL | |
+| 10 | Publish to Power BI Service, README screenshots, demo video, CV line | |
+
+Open: Publish to web may be blocked in the LUT tenant (fallback: screenshots, PDF, video);
+MLP in scikit-learn by default, PyTorch optional.
