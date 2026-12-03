@@ -2,6 +2,15 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (task 7) — churn models
+
+- Branch `task-7-churn`: `sql/churn_orders.sql`, `src/retail/churn.py`, `uv run export-churn`, Power BI page 6
+  (AUC bar, metrics table, calibration line, candidate table). Method and limits: `docs/churn.md`.
+- PR #8 (task 6) is merged. Still pending on the owner's PC: real-file results for customers, forecast and churn
+  (`git pull; uv sync; uv run build-marts; uv run export-customers; uv run export-forecast; uv run export-churn; uv run export-powerbi; uv run build-powerbi`),
+  then fill the "Results" sections of `docs/customers.md`, `docs/forecast.md`, `docs/churn.md`.
+- Next: task 8 (basket analysis with lift, ABC + products page), then 9 (what-if page), 10 (publish).
+
 ## 2026-12-03 (task 6) — weekly demand forecast
 
 - Branch `task-6-forecast`: `sql/forecast_weekly.sql`, `src/retail/forecast.py`, `uv run export-forecast`,

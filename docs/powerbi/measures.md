@@ -87,6 +87,24 @@ Actual Weekly Sales =
 Forecast Weekly Sales =
     SUM ( forecast_backtest[forecast] )
 
+ROC AUC =
+    AVERAGE ( churn_metrics[roc_auc] )
+
+Average Precision =
+    AVERAGE ( churn_metrics[avg_precision] )
+
+Top Decile Lift =
+    AVERAGE ( churn_metrics[top_decile_lift] )
+
+Base Rate =
+    AVERAGE ( churn_metrics[base_rate] )
+
+Mean Estimate =
+    DIVIDE ( SUMX ( churn_calibration, churn_calibration[mean_estimate] * churn_calibration[customers] ), SUM ( churn_calibration[customers] ) )
+
+Observed Rate =
+    DIVIDE ( SUMX ( churn_calibration, churn_calibration[observed_rate] * churn_calibration[customers] ), SUM ( churn_calibration[customers] ) )
+
 WAPE =
     AVERAGE ( forecast_metrics[wape] )
 

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import duckdb
 
+from retail.churn import export_churn
 from retail.customers import QUERIES as CUSTOMER_QUERIES
 from retail.customers import export_customers
 from retail.eda import QUERIES, SQL_DIR, export_eda
@@ -57,6 +58,8 @@ RFM, SEGMENTS, PARETO, COHORTS = (
 )
 
 WEEKLY, BACKTEST, FMETRICS = "forecast_weekly", "forecast_backtest", "forecast_metrics"
+
+CHURN_M, CHURN_C, CHURN_K = "churn_metrics", "churn_calibration", "churn_candidates"
 
 # Table -> (column, kind). Order and names must match the CSV headers (checked by tests).
 TABLES: dict[str, list[tuple[str, str]]] = {
@@ -110,6 +113,19 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     FMETRICS: [
         ("horizon_weeks", "int"), ("model", "text"), ("kind", "text"), ("weeks_tested", "int"),
         ("mae", "num"), ("wape", "num"), ("bias", "num"), ("skill_vs_seasonal_naive", "num"),
+    ],
+    CHURN_M: [
+        ("model", "text"), ("kind", "text"), ("train_rows", "int"), ("test_rows", "int"),
+        ("base_rate", "num"), ("roc_auc", "num"), ("avg_precision", "num"), ("brier", "num"),
+        ("top_decile_lift", "num"),
+    ],
+    CHURN_C: [
+        ("model", "text"), ("decile", "int"), ("customers", "int"), ("mean_estimate", "num"),
+        ("observed_rate", "num"),
+    ],
+    CHURN_K: [
+        ("customer_id", "int"), ("churn_estimate", "num"), ("recency_days", "int"),
+        ("frequency", "int"), ("net_sales_365d", "num"), ("value_at_risk", "num"),
     ],
 }  # fmt: skip
 
@@ -183,6 +199,16 @@ MEASURES = {
     BACKTEST: [
         ("Actual Weekly Sales", f"AVERAGE ( {BACKTEST}[actual] )", "#,0"),
         ("Forecast Weekly Sales", f"SUM ( {BACKTEST}[forecast] )", "#,0"),
+    ],
+    CHURN_M: [
+        ("ROC AUC", f"AVERAGE ( {CHURN_M}[roc_auc] )", "0.000"),
+        ("Average Precision", f"AVERAGE ( {CHURN_M}[avg_precision] )", "0.000"),
+        ("Top Decile Lift", f"AVERAGE ( {CHURN_M}[top_decile_lift] )", "0.00"),
+        ("Base Rate", f"AVERAGE ( {CHURN_M}[base_rate] )", "0.0%"),
+    ],
+    CHURN_C: [
+        ("Mean Estimate", f"DIVIDE ( SUMX ( {CHURN_C}, {CHURN_C}[mean_estimate] * {CHURN_C}[customers] ), SUM ( {CHURN_C}[customers] ) )", "0.0%"),
+        ("Observed Rate", f"DIVIDE ( SUMX ( {CHURN_C}, {CHURN_C}[observed_rate] * {CHURN_C}[customers] ), SUM ( {CHURN_C}[customers] ) )", "0.0%"),
     ],
     FMETRICS: [
         ("WAPE", f"AVERAGE ( {FMETRICS}[wape] )", "0.0%"),
@@ -536,12 +562,88 @@ def report_pages() -> list:
             heading="Metrics (skill = improvement over seasonal naive)",
         ),
     ]
+    churn = [
+        textbox("title", 20, 8, 1240, 40, "Churn: which customers may stop buying?", 22, 1),
+        textbox(
+            "note",
+            20,
+            50,
+            1240,
+            30,
+            "Churn = no order in the 90 days after the cut-off. Models are trained on earlier "
+            "cut-offs and tested on the latest one with a fully observed window. Model estimates "
+            "for screening, not certainties; the test window follows the autumn peak.",
+            11,
+            2,
+        ),
+        visual(
+            "b_auc",
+            20,
+            90,
+            420,
+            300,
+            "clusteredBarChart",
+            {"Category": [column(CHURN_M, "model")], "Y": [measure("ROC AUC", CHURN_M)]},
+            3,
+            heading="ROC AUC on the test cut-off (0.5 = chance)",
+            sort=sort_measure(CHURN_M, "ROC AUC"),
+        ),
+        visual(
+            "t_cm",
+            460,
+            90,
+            800,
+            300,
+            "tableEx",
+            {
+                "Values": [
+                    column(CHURN_M, "model"),
+                    column(CHURN_M, "kind"),
+                    measure("ROC AUC", CHURN_M),
+                    measure("Average Precision", CHURN_M),
+                    measure("Top Decile Lift", CHURN_M),
+                    measure("Base Rate", CHURN_M),
+                ]
+            },
+            4,
+            heading="Metrics (the recency baseline is a simple rule, not a model)",
+        ),
+        slicer("s_model", 20, 410, 300, CHURN_C, "model", 5, "Model"),
+        visual(
+            "l_calib",
+            20,
+            460,
+            620,
+            330,
+            "lineChart",
+            {
+                "Category": [column(CHURN_C, "decile")],
+                "Y": [measure("Mean Estimate", CHURN_C), measure("Observed Rate", CHURN_C)],
+            },
+            6,
+            heading="Calibration: estimate vs observed churn by decile",
+            sort=sort_column(CHURN_C, "decile"),
+        ),
+        visual(
+            "t_cand",
+            660,
+            410,
+            600,
+            380,
+            "tableEx",
+            {"Values": [column(CHURN_K, c) for c, _ in TABLES[CHURN_K]]},
+            7,
+            heading="Customers to screen first (estimate x last-year sales)",
+            sort=sort_column(CHURN_K, "value_at_risk", "Descending"),
+        ),
+    ]
     return [
         ("summary", "Executive summary", 720, summary),
         ("quality", "EDA and data quality", 980, quality),
         ("customers", "Customers", 1170, customers),
         ("retention", "Retention", 740, retention),
         ("forecast", "Demand forecast", 940, forecast),
+        ("churn", "Churn", 820, churn),
     ]
 
 
@@ -597,6 +699,7 @@ def export_powerbi(warehouse: Path, out_dir: Path) -> dict[str, int]:
     counts.update({k: v for k, v in export_eda(warehouse, out_dir).items() if k in EDA_TABLES})
     counts.update(export_customers(warehouse, out_dir))
     counts["forecast_backtest_rows"] = export_forecast(warehouse, out_dir)["forecasts"]
+    counts["churn_candidates"] = export_churn(warehouse, out_dir)["candidates"]
     assert set(CUSTOMER_QUERIES) <= set(TABLES)
     for extra in set(QUERIES) - set(EDA_TABLES):
         (out_dir / f"{extra}.csv").unlink(missing_ok=True)

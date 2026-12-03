@@ -133,7 +133,14 @@ def test_model_files_and_parameter(project):
     assert "fromColumn: fct_sales_line.date_key" in rel and "toColumn: dim_country.country" in rel
     assert (out / "nordic_retail.pbip").exists()
     pages = json.loads((out / "nordic_retail.Report/definition/pages/pages.json").read_text())
-    assert pages["pageOrder"] == ["summary", "quality", "customers", "retention", "forecast"]
+    assert pages["pageOrder"] == [
+        "summary",
+        "quality",
+        "customers",
+        "retention",
+        "forecast",
+        "churn",
+    ]
 
 
 def test_measure_docs_are_in_sync():

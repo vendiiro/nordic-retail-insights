@@ -15,3 +15,5 @@ Next: task 2 (dbt staging + star schema) using the documented cleaning decisions
 2026-12-03: PR #6 merged; build-marts/export-powerbi/build-powerbi ran on the owner's PC (fact 1,033,036 rows, net sales 18,926,266.18, 7 reference values). Task 5 implemented (PR open): customer marts, RFM, Pareto, cohorts, report pages 3-4, 30 tests. Desktop check of the report still pending.
 
 2026-12-03: PR #7 merged. Task 6 implemented (PR open): weekly demand forecast backtest (naive, seasonal naive, level-adjusted seasonal naive, Ridge, gradient boosting, MLP), `export-forecast`, report page 5, 38 tests. Real-file results pending.
+
+2026-12-03: PR #8 merged. Task 7 implemented (PR open): churn models (recency baseline, logistic, gradient boosting, MLP), 90-day label, time cut-off, calibration, candidate list, `export-churn`, report page 6. Real-file results pending.
