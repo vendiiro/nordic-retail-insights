@@ -2,6 +2,13 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (Desktop fix) — measure names
+
+- First open in Power BI Desktop failed: "Retention cannot be created because a column with the same name exists".
+  Power BI refuses a measure named like a column of its table (case-insensitive). Renamed Retention -> Retention Rate,
+  Elasticity -> Price Elasticity, WAPE -> Forecast WAPE, MAE -> Forecast MAE; test `test_measure_names_do_not_clash_with_columns`.
+- Desktop is the only real validator of the generated TMDL/PBIR; expect further small errors and fix them one by one (error text from "Copy details").
+
 ## 2026-12-03 (task 9) — what-if page
 
 - Branch `task-9-whatif` (stacked on `task-8-products` until PR #10 merges; then merge main into it): parameter tables
