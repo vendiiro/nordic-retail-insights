@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-03 (task 2)
+- dbt staging and star schema (`stg_sales_lines`, `fct_sales_line`, `dim_*`), `build-marts` command, tests reconciled with the profile, CI step.
+
 ## 2026-12-03 (later)
 - Real UCI file downloaded and profiled on Windows; figures and cleaning decisions in `docs/data-source.md`.
 
