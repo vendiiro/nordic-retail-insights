@@ -24,3 +24,5 @@ jobs:
         run: uv run --offline demo
       - name: Star schema on the synthetic sample (dbt build + tests)
         run: uv run --offline build-marts --sample
+      - name: EDA exports on the synthetic sample
+        run: uv run --offline export-eda
