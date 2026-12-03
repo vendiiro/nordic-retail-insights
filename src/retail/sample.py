@@ -86,6 +86,9 @@ def generate(seed: int = 42, invoices: int = 4000, customers: int = 600, product
             line = [invoice, code, name, str(-qty if cancelled else qty), stamp,
                     repr(float(price)), customer, country, sheet]  # fmt: skip
             rows.append(line)
+            if datetime(2010, 12, 1) <= ts < datetime(2010, 12, 10):
+                # The real workbook lists 2010-12-01..09 in both sheets.
+                rows.append([*line[:-1], "Year 2009-2010"])
             if rng.random() < 0.01:
                 rows.append(list(line))  # exact duplicate, as in the real file
         if rng.random() < 0.05:

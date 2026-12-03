@@ -5,7 +5,11 @@ The numbers feed the "EDA and data quality" report page later. Definitions:
 - non-product line: stock code is not a product (postage, manual, bank charges, ...),
   i.e. it does not start with a digit, or it is in NON_PRODUCT_CODES
 - sales line: not a cancellation, quantity > 0, price > 0, product code
-- net sales: sum(quantity * price) over sales lines minus cancellation lines (product codes)
+- repeat line: an exact copy (same invoice, product, quantity, time, price, customer, country) of
+  an earlier line. The two workbook sheets overlap (2010-12-01 to 2010-12-09 is in both), so repeats
+  are counted across sheets; the within-sheet share is reported separately.
+- net sales: sum(quantity * price) over sales lines minus cancellation lines (product codes),
+  repeat lines counted once
 """
 
 from __future__ import annotations
@@ -24,6 +28,11 @@ with src as (
     select
         invoice,
         stock_code,
+        description,
+        quantity as quantity_raw,
+        invoice_ts as invoice_ts_raw,
+        unit_price as unit_price_raw,
+        source_sheet,
         try_cast(quantity as integer) as quantity,
         try_cast(invoice_ts as timestamp) as invoice_ts,
         try_cast(unit_price as double) as unit_price,
@@ -32,6 +41,20 @@ with src as (
         starts_with(invoice, 'C') as is_cancellation,
         (not regexp_matches(stock_code, '^[0-9]') or upper(stock_code) in ?) as is_non_product
     from src
+), numbered as (
+    select
+        *,
+        row_number() over (
+            partition by invoice, stock_code, description, quantity_raw, invoice_ts_raw,
+                         unit_price_raw, customer_id, country
+            order by source_sheet
+        ) as occurrence,
+        row_number() over (
+            partition by invoice, stock_code, description, quantity_raw, invoice_ts_raw,
+                         unit_price_raw, customer_id, country, source_sheet
+            order by source_sheet
+        ) as occurrence_in_sheet
+    from typed
 )
 select
     count(*) as rows_total,
@@ -46,18 +69,15 @@ select
     count(distinct country) as countries,
     min(invoice_ts) as first_ts,
     max(invoice_ts) as last_ts,
+    count(*) filter (where occurrence > 1) as duplicate_lines,
+    count(*) filter (where occurrence_in_sheet > 1) as duplicate_lines_within_sheet,
+    count(*) filter (where occurrence > 1) - count(*) filter (where occurrence_in_sheet > 1)
+        as duplicate_lines_across_sheets,
     round(coalesce(sum(quantity * unit_price) filter (
-        where not is_non_product and unit_price > 0
-          and ((not is_cancellation and quantity > 0) or is_cancellation)
+        where occurrence = 1 and not is_non_product and unit_price > 0
+          and (is_cancellation or quantity > 0)
     ), 0), 2) as net_sales
-from typed
-"""
-
-DUPLICATE_SQL = """
-select coalesce(sum(n - 1), 0) from (
-    select count(*) as n from read_csv(?, header = true, all_varchar = true)
-    group by all_columns_placeholder
-) where n > 1
+from numbered
 """
 
 
@@ -66,13 +86,6 @@ def profile(csv_path: Path) -> dict[str, object]:
         cur = conn.execute(PROFILE_SQL, [str(csv_path), list(NON_PRODUCT_CODES)])
         names = [d[0] for d in cur.description]
         result = dict(zip(names, cur.fetchone(), strict=True))
-        cols = [r[0] for r in conn.execute(
-            "select column_name from (describe select * from read_csv(?, header = true, "
-            "all_varchar = true))", [str(csv_path)]
-        ).fetchall()]  # fmt: skip
-        group_by = ", ".join(f'"{c}"' for c in cols)
-        dup_sql = DUPLICATE_SQL.replace("all_columns_placeholder", group_by)
-        result["duplicate_lines"] = conn.execute(dup_sql, [str(csv_path)]).fetchone()[0]
     rows = result["rows_total"] or 1
     result["missing_customer_share"] = round(result["missing_customer_lines"] / rows, 4)
     return result

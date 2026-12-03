@@ -12,6 +12,11 @@ Latest first. Each entry lets another agent or person continue without the chat.
 - Not yet run on the real 1.07M-row file: run `uv run build-marts` on the PC and compare fct rows
   (expected 1,067,371 - 12,133 = 1,055,238) and customers (5,942).
 - Next: task 3, EDA and data-quality SQL for report page 2.
+- 2026-12-03 (real run, fix branch `fix-sheet-overlap`): the first run on the real file found the
+  workbook sheets overlap on 2010-12-01..09 (22,202 cross-sheet repeats) and one product-less
+  cancellation with positive quantity. Fixed: profile counts repeats across sheets, dbt test
+  restricted to product lines, sample reproduces the overlap. Real figures: fct 1,033,036 rows,
+  net sales 18,926,266.18 (see `docs/data-source.md`).
 
 ## 2026-12-03 (later) — Task 1 verified on the real file
 
