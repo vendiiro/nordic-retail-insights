@@ -1,3 +1,51 @@
 # Nordic Retail Insights
 
-Executive Power BI analytics, EDA and ML on open retail data (UCI Online Retail II). Portfolio project, educational use only.
+Executive Power BI analytics, EDA and machine learning (including a neural network) on open
+retail data. A portfolio project: it shows SQL, data quality work, honest model evaluation and
+decision-oriented reporting in one pipeline. Educational use only; nothing here is business advice.
+
+Status: task 1 of 10 (data download, offline sample, first data-quality profile).
+See [the plan](docs/PLAN.md) and [status](.10x/status.md).
+
+## Data
+
+[UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii): every
+transaction of a UK-based online retailer from 1 Dec 2009 to 9 Dec 2011, about 1.07 million lines.
+Licensed CC BY 4.0. Details and cleaning rules: [docs/data-source.md](docs/data-source.md).
+
+> Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository.
+> https://doi.org/10.24432/C5CG6D
+
+## Quick start (Windows, PowerShell 7)
+
+Keep the repo in a path without non-ASCII characters, for example `C:\dev\nordic-retail-insights`.
+
+```powershell
+cd C:\dev
+git clone https://github.com/vendiiro/nordic-retail-insights
+cd nordic-retail-insights
+uv sync
+uv run demo            # offline: synthetic sample -> data-quality profile
+uv run download-data   # once, ~45 MB from UCI -> data/raw/online_retail_ii.csv
+uv run profile-data    # profile of the real file
+uv run pytest
+```
+
+`uv run demo` needs no network and no account. Its sample is synthetic and seeded; its numbers
+say nothing about the real retailer.
+
+## Planned report (Power BI Desktop + Service)
+
+1. Executive summary: KPIs vs prior year, trend with a forecast band, revenue bridge
+2. EDA and data quality
+3. Customers: RFM segments, cohort retention, Pareto, customer value
+4. Products: ABC, basket pairs by lift
+5. Demand forecast: naive, Ridge, gradient boosting and an MLP compared in a rolling-origin backtest
+6. Churn: logistic regression, tree ensemble and MLP, time-based cut-off, calibration, lift
+7. What-if: retention scenarios as model estimates
+
+Models run in Python; Power BI shows their result tables with native visuals.
+
+## Licence
+
+Code: MIT. Data: CC BY 4.0 (UCI), not redistributed in this repo.
