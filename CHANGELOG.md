@@ -12,3 +12,6 @@
 
 ## 2026-12-03 (fix)
 - Profile counts repeat lines across the overlapping sheets; cancellation test limited to product lines; sample reproduces the overlap.
+
+## 2026-12-03 (task 3)
+- EDA queries in sql/, `export-eda`, docs/eda.md, tests, CI step.

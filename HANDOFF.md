@@ -2,6 +2,14 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (task 3) — EDA and data quality
+
+- Branch `task-3-eda-data-quality`. Six queries in `sql/eda_*.sql`, `uv run export-eda` writes CSVs
+  to `data/export/eda/`, 5 new tests (19 total), CI step. Mapping to page 2 in `docs/eda.md`.
+- Real run on the owner's PC pending: `uv run build-marts; uv run export-eda`, then fill
+  "Real-file results" in `docs/eda.md`.
+- Next: task 4, Power BI project as code (PBIP generator), pages 1-2, DAX measures.
+
 ## 2026-12-03 (task 2) — dbt star schema
 
 - Branch `task-2-dbt-star-schema` (includes the docs PR #2 content). Owner decision: lines without
