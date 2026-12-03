@@ -4,7 +4,7 @@ Executive Power BI analytics, EDA and machine learning (including a neural netwo
 retail data. A portfolio project: it shows SQL, data quality work, honest model evaluation and
 decision-oriented reporting in one pipeline. Educational use only; nothing here is business advice.
 
-Status: tasks 1-4 of 10 done, task 5 (customers) in review (data download, offline sample, data-quality profile; verified on the real file).
+Status: tasks 1-5 of 10 done, task 6 (demand forecast) in review (data download, offline sample, data-quality profile; verified on the real file).
 See [the plan](docs/PLAN.md) and [status](.10x/status.md).
 
 ## Data
@@ -31,6 +31,7 @@ uv run profile-data    # profile of the real file
 uv run build-marts     # dbt star schema + tests (add --sample to use the synthetic sample)
 uv run export-eda      # EDA CSVs -> data/export/eda/
 uv run export-customers  # RFM, Pareto, cohorts -> data/export/customers/
+uv run export-forecast   # weekly demand forecast backtest -> data/export/forecast/
 uv run export-powerbi  # CSVs for the Power BI model -> data/export/powerbi/
 uv run build-powerbi   # writes powerbi/nordic_retail.pbip (open in Power BI Desktop)
 uv run pytest

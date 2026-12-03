@@ -19,6 +19,7 @@ import duckdb
 from retail.customers import QUERIES as CUSTOMER_QUERIES
 from retail.customers import export_customers
 from retail.eda import QUERIES, SQL_DIR, export_eda
+from retail.forecast import export_forecast
 from retail.pbip import (
     build_model,
     build_report,
@@ -54,6 +55,8 @@ RFM, SEGMENTS, PARETO, COHORTS = (
     "customer_pareto",
     "customer_cohorts",
 )
+
+WEEKLY, BACKTEST, FMETRICS = "forecast_weekly", "forecast_backtest", "forecast_metrics"
 
 # Table -> (column, kind). Order and names must match the CSV headers (checked by tests).
 TABLES: dict[str, list[tuple[str, str]]] = {
@@ -98,6 +101,15 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     COHORTS: [
         ("cohort_month", "text"), ("months_since", "int"), ("cohort_size", "int"),
         ("customers_active", "int"), ("retention", "num"),
+    ],
+    WEEKLY: [("week_start", "date"), ("net_sales", "num")],
+    BACKTEST: [
+        ("week_start", "date"), ("horizon_weeks", "int"), ("model", "text"),
+        ("actual", "num"), ("forecast", "num"),
+    ],
+    FMETRICS: [
+        ("horizon_weeks", "int"), ("model", "text"), ("kind", "text"), ("weeks_tested", "int"),
+        ("mae", "num"), ("wape", "num"), ("bias", "num"), ("skill_vs_seasonal_naive", "num"),
     ],
 }  # fmt: skip
 
@@ -166,6 +178,16 @@ MEASURES = {
     COHORTS: [
         ("Retention",
          f"DIVIDE ( SUM ( {COHORTS}[customers_active] ), SUM ( {COHORTS}[cohort_size] ) )", "0.0%"),
+    ],
+    WEEKLY: [("Weekly Net Sales", f"SUM ( {WEEKLY}[net_sales] )", "#,0")],
+    BACKTEST: [
+        ("Actual Weekly Sales", f"AVERAGE ( {BACKTEST}[actual] )", "#,0"),
+        ("Forecast Weekly Sales", f"SUM ( {BACKTEST}[forecast] )", "#,0"),
+    ],
+    FMETRICS: [
+        ("WAPE", f"AVERAGE ( {FMETRICS}[wape] )", "0.0%"),
+        ("MAE", f"AVERAGE ( {FMETRICS}[mae] )", "#,0"),
+        ("Skill vs Seasonal Naive", f"AVERAGE ( {FMETRICS}[skill_vs_seasonal_naive] )", "0.0%"),
     ],
 }  # fmt: skip
 
@@ -433,11 +455,93 @@ def report_pages() -> list:
             sort=sort_column(COHORTS, "months_since"),
         ),
     ]
+    forecast = [
+        textbox(
+            "title", 20, 8, 1240, 40, "Demand forecast: do models beat simple baselines?", 22, 1
+        ),
+        textbox(
+            "note",
+            20,
+            50,
+            1240,
+            30,
+            "Weekly net sales, GBP. Rolling-origin backtest over the last 26 complete weeks: "
+            "each forecast uses only data up to its origin. Model estimates, not advice; the "
+            "series is short (two years), so learned models have little to learn from.",
+            11,
+            2,
+        ),
+        slicer("s_horizon", 20, 90, 240, BACKTEST, "horizon_weeks", 3, "Weeks ahead"),
+        visual(
+            "l_backtest",
+            20,
+            140,
+            780,
+            420,
+            "lineChart",
+            {
+                "Category": [column(BACKTEST, "week_start")],
+                "Series": [column(BACKTEST, "model")],
+                "Y": [measure("Forecast Weekly Sales", BACKTEST)],
+            },
+            4,
+            heading="Backtest forecasts by model, last 26 weeks (GBP)",
+            sort=sort_column(BACKTEST, "week_start"),
+        ),
+        visual(
+            "l_actual",
+            820,
+            140,
+            440,
+            420,
+            "lineChart",
+            {
+                "Category": [column(WEEKLY, "week_start")],
+                "Y": [measure("Weekly Net Sales", WEEKLY)],
+            },
+            5,
+            heading="Actual weekly net sales (GBP)",
+            sort=sort_column(WEEKLY, "week_start"),
+        ),
+        visual(
+            "b_wape",
+            20,
+            580,
+            620,
+            330,
+            "clusteredBarChart",
+            {"Category": [column(FMETRICS, "model")], "Y": [measure("WAPE", FMETRICS)]},
+            6,
+            heading="WAPE by model (lower is better)",
+            sort=sort_measure(FMETRICS, "WAPE", "Ascending"),
+        ),
+        visual(
+            "t_metrics",
+            660,
+            580,
+            600,
+            330,
+            "tableEx",
+            {
+                "Values": [
+                    column(FMETRICS, "model"),
+                    column(FMETRICS, "kind"),
+                    column(FMETRICS, "weeks_tested"),
+                    measure("MAE", FMETRICS),
+                    measure("WAPE", FMETRICS),
+                    measure("Skill vs Seasonal Naive", FMETRICS),
+                ]
+            },
+            7,
+            heading="Metrics (skill = improvement over seasonal naive)",
+        ),
+    ]
     return [
         ("summary", "Executive summary", 720, summary),
         ("quality", "EDA and data quality", 980, quality),
         ("customers", "Customers", 1170, customers),
         ("retention", "Retention", 740, retention),
+        ("forecast", "Demand forecast", 940, forecast),
     ]
 
 
@@ -492,6 +596,7 @@ def export_powerbi(warehouse: Path, out_dir: Path) -> dict[str, int]:
         reference = dict(zip([d[0] for d in cur.description], cur.fetchone(), strict=True))
     counts.update({k: v for k, v in export_eda(warehouse, out_dir).items() if k in EDA_TABLES})
     counts.update(export_customers(warehouse, out_dir))
+    counts["forecast_backtest_rows"] = export_forecast(warehouse, out_dir)["forecasts"]
     assert set(CUSTOMER_QUERIES) <= set(TABLES)
     for extra in set(QUERIES) - set(EDA_TABLES):
         (out_dir / f"{extra}.csv").unlink(missing_ok=True)

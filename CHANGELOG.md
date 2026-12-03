@@ -21,3 +21,6 @@
 
 ## 2026-12-03 (task 5)
 - customer_orders and customer_rfm marts, RFM segments, Pareto, cohorts, `export-customers`, Power BI pages 3-4, dim_date.date_key is a date.
+
+## 2026-12-03 (task 6)
+- Weekly demand forecast backtest (`export-forecast`), rolling origin over the last 26 full weeks, horizons 1 and 4, three baselines and three learned models; Power BI page 5; scikit-learn and numpy dependencies.
