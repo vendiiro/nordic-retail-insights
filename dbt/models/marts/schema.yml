@@ -1,0 +1,38 @@
+version: 2
+models:
+  - name: fct_sales_line
+    columns:
+      - name: line_id
+        tests: [unique, not_null]
+      - name: invoice
+        tests: [not_null]
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: country
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_country'), field: country}
+      - name: stock_code
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_product'), field: stock_code}
+      - name: customer_id
+        tests:
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_id}
+              config: {where: "customer_id is not null"}
+  - name: dim_date
+    columns:
+      - {name: date_key, tests: [unique, not_null]}
+  - name: dim_customer
+    columns:
+      - {name: customer_id, tests: [unique, not_null]}
+  - name: dim_product
+    columns:
+      - {name: stock_code, tests: [unique, not_null]}
+  - name: dim_country
+    columns:
+      - {name: country, tests: [unique, not_null]}

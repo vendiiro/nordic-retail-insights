@@ -66,3 +66,8 @@ its numbers are never quoted as real.
 
 See the module docstring of `src/retail/profile.py` (cancellation line, non-product line, sales
 line, net sales).
+
+## Star schema (task 2)
+
+`uv run build-marts` (real file) or `uv run build-marts --sample` runs dbt staging and marts in
+`data/warehouse/retail.duckdb`. Rules and model list: `.10x/specs/2026-12-03-task-2-star-schema.md`.

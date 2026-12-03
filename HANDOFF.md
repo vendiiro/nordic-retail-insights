@@ -2,6 +2,17 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (task 2) — dbt star schema
+
+- Branch `task-2-dbt-star-schema` (includes the docs PR #2 content). Owner decision: lines without
+  customer ID stay in sales, are excluded from customer models.
+- Done: `dbt/` project (duckdb), staging view with quality flags, `fct_sales_line` (exact repeat lines
+  removed), `dim_customer/product/date/country`, `uv run build-marts [--sample]`, 12 pytest tests
+  incl. reconciliation with the profile, CI step. All pass in the cloud; Windows via CI.
+- Not yet run on the real 1.07M-row file: run `uv run build-marts` on the PC and compare fct rows
+  (expected 1,067,371 - 12,133 = 1,055,238) and customers (5,942).
+- Next: task 3, EDA and data-quality SQL for report page 2.
+
 ## 2026-12-03 (later) — Task 1 verified on the real file
 
 - PR #1 merged. On the owner's PC the real download worked: 1,067,371 rows (525,461 + 541,910),

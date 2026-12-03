@@ -1,0 +1,15 @@
+name: retail
+version: "0.1.0"
+config-version: 2
+profile: retail
+model-paths: ["models"]
+test-paths: ["tests"]
+vars:
+  # Converted UCI CSV (or the synthetic sample with the same layout).
+  raw_csv: "data/raw/online_retail_ii.csv"
+models:
+  retail:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

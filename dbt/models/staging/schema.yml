@@ -1,0 +1,9 @@
+version: 2
+models:
+  - name: stg_sales_lines
+    columns:
+      - {name: line_id, tests: [unique, not_null]}
+      - {name: invoice, tests: [not_null]}
+      - {name: invoice_ts, tests: [not_null]}
+      - {name: quantity, tests: [not_null]}
+      - {name: unit_price, tests: [not_null]}

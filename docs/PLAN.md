@@ -8,7 +8,7 @@ separate from `nordic-data-platform`, whose ERP/cloud plan continues unchanged.
 | # | Task (half a day or less, one PR each) | State |
 |---|---|---|
 | 1 | Repo, UCI download + conversion with manifest, synthetic offline sample, first data-quality profile, CI (Ubuntu + Windows) | Done (PR #1), verified on real data |
-| 2 | dbt staging + star schema: `fct_sales_line`, `dim_customer`, `dim_product`, `dim_date`, `dim_country` + tests | |
+| 2 | dbt staging + star schema: `fct_sales_line`, `dim_customer`, `dim_product`, `dim_date`, `dim_country` + tests | PR open |
 | 3 | EDA and data quality: SQL checks, notebook summary, tested numbers for the data-quality page | |
 | 4 | Power BI project as code (PBIP generator), pages 1-2, DAX measures in `docs/powerbi/measures.md` | |
 | 5 | RFM, cohorts and Pareto in SQL + page 3 | |

@@ -1,0 +1,7 @@
+retail:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('RETAIL_WAREHOUSE', 'data/warehouse/retail.duckdb') }}"
+      threads: 4

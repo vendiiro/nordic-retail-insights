@@ -13,3 +13,5 @@ data/sample/
 data/warehouse/
 target/
 logs/
+dbt/.user.yml
+dbt/logs/
