@@ -1,0 +1,15 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.pytest_tmp/
+*.duckdb
+*.duckdb.wal
+# Downloaded and generated data (the UCI file is ~45 MB; never committed)
+data/raw/
+data/sample/
+data/warehouse/
+target/
+logs/
