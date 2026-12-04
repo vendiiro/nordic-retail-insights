@@ -24,5 +24,6 @@ orders are kept; the 100 with the highest lift are exported.
 - Orders are invoices, not customers; one customer's bulk order counts once, which is the point.
 - Pairs show co-occurrence only. Whether bundling would raise sales cannot be read from this data.
 
-## Results
-Real-file results: pending a run on the owner's PC (to be filled in here).
+## Results (real file, run 2026-12-03 on the owner's PC)
+- 4,858 products with net sales above zero. Class A holds 1,048 products (21.6 %) that bring 80 % of net sales.
+- 100 basket pairs exported (top 10 by lift in `data\real_results.txt`, not committed); read them with pair orders.

@@ -2,6 +2,14 @@
 
 Latest first. Each entry lets another agent or person continue without the chat.
 
+## 2026-12-03 (final) — all code tasks merged, publishing left
+
+- PRs #1-#10 merged. Real-file run (main 69430de): 52 tests pass, build-marts 28 s, export-forecast 96 s, export-churn 33 s,
+  export-powerbi 141 s. Results in docs/{customers,forecast,churn,products}.md; details in `data\real_results.txt` (local, ignored).
+- Findings: forecast negative result (seasonal naive wins); churn AUC 0.79-0.80 vs 0.76 recency rule, poorly calibrated; Champions 23.8 % of customers, 69.6 % of sales.
+- Open: owner opens `powerbi\nordic_retail.pbip` in Desktop, refreshes, compares cards with reference_values.json (incl. What-if defaults), sends screenshots; then task 10 per `docs/publish.md` (Publish to web may be blocked in the LUT tenant; fallback screenshots/PDF/video).
+- Decisions open: none blocking. Possible follow-ups: forecast with more history or a hybrid seasonal-naive + model; calibration (isotonic) for churn.
+
 ## 2026-12-03 (Desktop fix) — measure names
 
 - First open in Power BI Desktop failed: "Retention cannot be created because a column with the same name exists".

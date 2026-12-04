@@ -34,5 +34,7 @@
 ## 2026-12-03 (task 9)
 - What-if page with parameter tables, scenario measures and SQL reference values for the default selection.
 
+## 2026-12-03 (task 10 prep)
+- Real-file results in docs, publishing guide (docs/publish.md), README headline results.
 ## 2026-12-03 (Desktop fix)
 - Measures renamed so no measure shares a name with a column of its table (Power BI Desktop error on first open); test added.

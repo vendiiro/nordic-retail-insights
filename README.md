@@ -4,8 +4,14 @@ Executive Power BI analytics, EDA and machine learning (including a neural netwo
 retail data. A portfolio project: it shows SQL, data quality work, honest model evaluation and
 decision-oriented reporting in one pipeline. Educational use only; nothing here is business advice.
 
-Status: tasks 1-6 of 10 done, task 7 (churn) in review (data download, offline sample, data-quality profile; verified on the real file).
+Status: tasks 1-9 of 10 done (data, star schema, EDA, customers, demand forecast, churn, products,
+what-if; 8 report pages). Task 10 (publishing) needs the owner's Power BI Desktop and tenant.
 See [the plan](docs/PLAN.md) and [status](.10x/status.md).
+
+## Headline results (real file)
+- Net sales GBP 18.9 M; UK 85 % of sales; top 20 % of customers carry 76.7 %; 72 % of customers order again.
+- Forecast: no learned model (Ridge, gradient boosting, MLP) beat "same week last year" over 26 test weeks. A negative result, reported as is ([docs/forecast.md](docs/forecast.md)).
+- Churn: learned models reach ROC AUC 0.79-0.80 against 0.76 for a simple recency rule; estimates are too high (poor calibration) ([docs/churn.md](docs/churn.md)).
 
 ## Data
 
