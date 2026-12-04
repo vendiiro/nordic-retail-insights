@@ -37,7 +37,7 @@ Average Order Value =
     DIVIDE ( [Gross Sales], [Orders] )
 
 Buying Customers =
-    CALCULATE ( DISTINCTCOUNT ( fct_sales_line[customer_id] ), fct_sales_line[counts_as_sales] = TRUE (), fct_sales_line[is_cancellation] = FALSE () )
+    CALCULATE ( DISTINCTCOUNTNOBLANK ( fct_sales_line[customer_id] ), fct_sales_line[counts_as_sales] = TRUE (), fct_sales_line[is_cancellation] = FALSE () )
 
 Cancellation Rate =
     DIVIDE ( [Cancelled Value], [Gross Sales] )
@@ -46,7 +46,7 @@ Net Sales PY =
     CALCULATE ( [Net Sales], SAMEPERIODLASTYEAR ( dim_date[date_key] ) )
 
 Scenario Net Sales =
-    [Net Sales] * ( 1 + [Price Change] ) * ( 1 + [Elasticity] * [Price Change] )
+    [Net Sales] * ( 1 + [Price Change] ) * ( 1 + [Price Elasticity] * [Price Change] )
 
 Scenario Change =
     [Scenario Net Sales] - [Net Sales]
@@ -87,7 +87,7 @@ Cumulative Sales Share =
 Top 20 Percent Share =
     CALCULATE ( MAX ( customer_pareto[cumulative_share] ), customer_pareto[decile] <= 2 )
 
-Retention =
+Retention Rate =
     DIVIDE ( SUM ( customer_cohorts[customers_active] ), SUM ( customer_cohorts[cohort_size] ) )
 
 Weekly Net Sales =
@@ -102,7 +102,7 @@ Forecast Weekly Sales =
 Price Change =
     SELECTEDVALUE ( whatif_price[price_change_pct], 0 ) / 100
 
-Elasticity =
+Price Elasticity =
     SELECTEDVALUE ( whatif_elasticity[elasticity], -1 )
 
 Cancel Reduction =
@@ -147,10 +147,10 @@ Mean Estimate =
 Observed Rate =
     DIVIDE ( SUMX ( churn_calibration, churn_calibration[observed_rate] * churn_calibration[customers] ), SUM ( churn_calibration[customers] ) )
 
-WAPE =
+Forecast WAPE =
     AVERAGE ( forecast_metrics[wape] )
 
-MAE =
+Forecast MAE =
     AVERAGE ( forecast_metrics[mae] )
 
 Skill vs Seasonal Naive =

@@ -10,6 +10,14 @@ Latest first. Each entry lets another agent or person continue without the chat.
 - Open: owner opens `powerbi\nordic_retail.pbip` in Desktop, refreshes, compares cards with reference_values.json (incl. What-if defaults), sends screenshots; then task 10 per `docs/publish.md` (Publish to web may be blocked in the LUT tenant; fallback screenshots/PDF/video).
 - Decisions open: none blocking. Possible follow-ups: forecast with more history or a hybrid seasonal-naive + model; calibration (isotonic) for churn.
 
+## 2026-12-03 (Desktop fix) — measure names
+
+- First open in Power BI Desktop failed: "Retention cannot be created because a column with the same name exists".
+  Power BI refuses a measure named like a column of its table (case-insensitive). Renamed Retention -> Retention Rate,
+  Elasticity -> Price Elasticity, WAPE -> Forecast WAPE, MAE -> Forecast MAE; test `test_measure_names_do_not_clash_with_columns`.
+- Opened in Desktop on the owner's PC after the fix: no errors, 23 tables refreshed, 8 pages. Cards: Net Sales 18,926,266.18 and Orders 39,516 match; Buying Customers showed 5,853 vs 5,852: DAX DISTINCTCOUNT counts the blank customer_id; fixed with DISTINCTCOUNTNOBLANK (test added).
+- Desktop is the only real validator of the generated TMDL/PBIR; expect further small errors and fix them one by one (error text from "Copy details").
+
 ## 2026-12-03 (task 9) — what-if page
 
 - Branch `task-9-whatif` (stacked on `task-8-products` until PR #10 merges; then merge main into it): parameter tables
