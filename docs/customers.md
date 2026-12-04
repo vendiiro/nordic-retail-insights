@@ -30,3 +30,8 @@ segments) and `sql/customer_{rfm,segments,pareto,cohorts}.sql`. Tests: `tests/te
 ## Real-file results
 
 Recorded after the run on the owner's PC.
+
+## Results (real file, run 2026-12-03 on the owner's PC)
+- Customers scored: 5,852. Repeat customer rate 72.35 %.
+- Segment Champions: 1,390 customers (23.8 %) with 69.6 % of net sales.
+- Pareto: the top decile of customers carries 63.2 % of net sales, the top 20 % carry 76.7 %.

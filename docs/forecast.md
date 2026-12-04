@@ -30,7 +30,20 @@ Wording: all figures are model estimates for learning, not advice.
 `uv run build-marts; uv run export-forecast` -> `data/export/forecast/`. Power BI page 5 reads the same
 files through `uv run export-powerbi`.
 
-## Results
-Real-file results: pending a run on the owner's PC (to be filled in here, including negative results).
-Run on the synthetic sample (not the real retailer; shown only to prove the pipeline): all learned
-models beat seasonal naive at 1 week except the MLP, which was worse than every baseline.
+## Results (real file, run 2026-12-03 on the owner's PC)
+Test window: last 26 complete weeks, 104 weekly points, 312 backtest forecasts.
+
+| Horizon | Model | MAE (GBP) | Note |
+|---|---|---|---|
+| 1 week | seasonal_naive | 31,753 | WAPE 14.6 %, the best model |
+| 1 week | seasonal_naive_level | 32,017 | skill vs seasonal naive -0.008 |
+| 1 week | gradient_boosting | n/a | skill -0.78 |
+| 1 week | ridge | n/a | skill -1.50 |
+| 1 week | mlp | n/a | skill -4.25 |
+| 4 weeks | seasonal_naive | 31,753 | all other models worse; MLP WAPE 56.5 % |
+
+**Negative result: no learned model beat seasonal naive.** With about two years of weekly data the models
+cannot learn the Christmas-peak shape that one-year-ago values give for free, and the MLP is the worst.
+Reading: for this series a forecast of "same week last year" is the benchmark to beat; more history
+(or yearly-seasonality features learned from several years) would be needed before a learned model
+is worth showing as better. Full tables: `data\real_results.txt` on the owner's PC (not committed).

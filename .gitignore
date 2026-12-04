@@ -22,3 +22,4 @@ data/export/
 /powerbi/nordic_retail.SemanticModel/
 powerbi/**/.pbi/localSettings.json
 powerbi/**/.pbi/cache.abf
+data/real_results.txt
